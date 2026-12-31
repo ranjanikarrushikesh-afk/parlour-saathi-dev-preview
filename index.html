@@ -7604,7 +7604,7 @@
           <div class="form-row" style="align-items:center;">
             <div class="form-group">
               <label class="form-label" for="obDefaultDur">${Utils.esc(this.t("defaultDuration"))}</label>
-              <input type="number" class="input" id="obDefaultDur" min="15" step="15" value="30" />
+              <input type="number" class="input" id="obDefaultDur" min="15" max="720" step="15" value="30" />
             </div>
             <div class="form-group" style="padding-top:18px;">
               <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;">
@@ -7696,7 +7696,7 @@
           const phone = Utils.cleanPhone(document.getElementById("obPhone")?.value || "");
           const waRaw = Utils.cleanPhone(document.getElementById("obWhatsapp")?.value || "");
           const whatsappNumber = waRaw || phone;
-          const defaultDuration = Math.max(15, Number(document.getElementById("obDefaultDur")?.value) || 30);
+          const defaultDuration = Math.max(15, Math.min(720, Number(document.getElementById("obDefaultDur")?.value) || 30));
           const autoGenerateSlots = document.getElementById("obAutoGenSlots")?.checked !== false;
           const address = (document.getElementById("obAddress")?.value || "").trim();
           const area = (document.getElementById("obArea")?.value || "").trim();
@@ -12910,7 +12910,7 @@
             <div class="form-row" style="align-items:end;">
               <div class="form-group" style="margin-bottom:0;">
                 <label class="form-label">${Utils.esc(this.t("defaultDuration"))}</label>
-                <input type="number" class="input" id="setDefaultDur" min="15" step="15" value="${Number(s.defaultDuration) || 30}" />
+                <input type="number" class="input" id="setDefaultDur" min="15" max="720" step="15" value="${Number(s.defaultDuration) || 30}" />
               </div>
               <button type="button" class="btn btn-secondary btn-sm" style="min-height:44px;" id="autoGenSlotsBtn">${Utils.esc(this.t("autoGenerateSlots"))}</button>
             </div>
@@ -13300,7 +13300,7 @@
           track("closingHours", hoursValidation.normClose);
           track("breakStart", hoursValidation.normBreakS);
           track("breakEnd", hoursValidation.normBreakE);
-          track("defaultDuration", Number(document.getElementById("setDefaultDur").value) || 30);
+          track("defaultDuration", Math.max(15, Math.min(720, Number(document.getElementById("setDefaultDur").value) || 30)));
           const autoGenCheckbox = document.getElementById("setAutoGenSlots");
           track("autoGenerateSlots", autoGenCheckbox ? Boolean(autoGenCheckbox.checked) : (this.state.settings.autoGenerateSlots !== false));
           this.state.settingsDirtyFields = Array.from(dirtySet);
@@ -13628,7 +13628,7 @@
           this.state.settings.closingHours = document.getElementById("setClose").value;
           this.state.settings.breakStart = document.getElementById("setBreakStart").value;
           this.state.settings.breakEnd = document.getElementById("setBreakEnd").value;
-          this.state.settings.defaultDuration = Number(document.getElementById("setDefaultDur").value) || 30;
+          this.state.settings.defaultDuration = Math.max(15, Math.min(720, Number(document.getElementById("setDefaultDur").value) || 30));
           this.state.settings.autoGenerateSlots = true;
           this.autoGenerateSlots(true);
           const ds = new Set(Array.isArray(this.state.settingsDirtyFields) ? this.state.settingsDirtyFields : []);
