@@ -5176,11 +5176,13 @@
             const addBranch = (branch, organization = {}) => {
               const parlourId = String(branch?.parlour_id || "").trim();
               if (!this.isUuid(parlourId) || branch?.status === "suspended") return;
-              const displayRole = String(branch?.branch_role || branch?.role || organization?.role || "").trim();
+              // Organization-level authority takes precedence over any lower branch membership.
+              // Otherwise an org owner/admin who also has a branch membership could be hidden by that branch role.
+              const displayRole = String(organization?.role || branch?.branch_role || branch?.role || "").trim();
               if (!["owner", "manager", "org_owner", "org_admin"].includes(displayRole)) return;
               // Organization owners inherit owner-level UI capabilities on every branch;
               // server-side RPC authorization remains the source of truth for all writes.
-              const role = !branch?.branch_role && organization?.role === "org_owner" ? "owner" : displayRole;
+              const role = organization?.role === "org_owner" ? "owner" : displayRole;
               const candidate = {
                 parlour_id: parlourId,
                 organization_id: branch?.organization_id || organization?.organization_id || null,
