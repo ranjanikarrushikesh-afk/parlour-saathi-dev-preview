@@ -6968,7 +6968,6 @@
         const closeHHMM = SupabaseService.normalizeTimeHHMM(base.closingHours) || "21:00";
         const breakStartHHMM = SupabaseService.normalizeTimeHHMM(base.breakStart) || "";
         const breakEndHHMM = SupabaseService.normalizeTimeHHMM(base.breakEnd) || "";
-        const configuredSlots = Array.isArray(base.slots) ? base.slots : [];
         return {
           ...base,
           openingHours: openHHMM,
