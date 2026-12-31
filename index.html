@@ -2249,6 +2249,7 @@
       </div>
       <div class="header-actions">
         <span class="demo-pill" id="demoModePill">DEMO</span>
+        <select id="branchSwitcher" class="select" aria-label="Select branch" style="display:none;max-width:150px;min-width:105px;padding:7px 8px;font-size:12px;"></select>
         <button class="lang-pill" id="quickLangBtn" type="button" aria-label="Change Language">
           <span id="quickLangLabel">EN</span>
         </button>
@@ -2707,6 +2708,7 @@
         bookAgain: "Book Again",
         noHistory: "No visits recorded yet.",
         servicesTab: "Services",
+        branchSwitcherLabel: "Select branch",
         whatsappTab: "WhatsApp",
         upcomingStat: "Upcoming",
         completedStat: "Completed",
@@ -3116,6 +3118,7 @@
         bookAgain: "पुन्हा बुक करा",
         noHistory: "अजून कोणतीही भेट नोंद नाही.",
         servicesTab: "सेवा",
+        branchSwitcherLabel: "शाखा निवडा",
         whatsappTab: "व्हॉट्सॲप",
         upcomingStat: "पुढील",
         completedStat: "पूर्ण",
@@ -3525,6 +3528,7 @@
         bookAgain: "फिर से बुक करें",
         noHistory: "अभी कोई विज़िट दर्ज नहीं है।",
         servicesTab: "सेवाएं",
+        branchSwitcherLabel: "शाखा चुनें",
         whatsappTab: "व्हाट्सएप",
         upcomingStat: "आगामी",
         completedStat: "पूर्ण",
@@ -5119,7 +5123,7 @@
               const parlourId = String(branch?.parlour_id || "").trim();
               if (!this.isUuid(parlourId) || branch?.status === "suspended") return;
               const displayRole = String(branch?.branch_role || branch?.role || organization?.role || "").trim();
-              if (!displayRole) return;
+              if (!["owner", "manager", "receptionist", "org_owner", "org_admin"].includes(displayRole)) return;
               // Organization owners inherit owner-level UI capabilities on every branch;
               // server-side RPC authorization remains the source of truth for all writes.
               const role = !branch?.branch_role && organization?.role === "org_owner" ? "owner" : displayRole;
@@ -5153,13 +5157,14 @@
               a.organization_name.localeCompare(b.organization_name) || a.name.localeCompare(b.name)
             );
             this.ownerContext = { raw, branches };
-            if (branches.length !== 1) {
+            if (!branches.length) {
               this.activeParlourId = null;
               this.activeMemberRole = null;
               return this.ownerContext;
             }
-            this.activeParlourId = branches[0].parlour_id;
-            this.activeMemberRole = branches[0].role;
+            const selectedBranch = branches.find(b => b.parlour_id === this.activeParlourId) || branches[0];
+            this.activeParlourId = selectedBranch.parlour_id;
+            this.activeMemberRole = selectedBranch.role;
             return this.ownerContext;
           } catch (err) {
             lastErr = err;
@@ -5178,8 +5183,8 @@
       async resolveOwnerParlour(isCurrentAttempt = null) {
         const context = await this.getMyOwnerContext(isCurrentAttempt);
         if (!context || (typeof isCurrentAttempt === "function" && !isCurrentAttempt())) return null;
-        if (context.branches.length !== 1) return null;
-        const branch = context.branches[0];
+        if (!context.branches.length) return null;
+        const branch = context.branches.find(b => b.parlour_id === this.activeParlourId) || context.branches[0];
         return { parlour_id: branch.parlour_id, role: branch.role, organization_id: branch.organization_id, name: branch.name, status: branch.status };
       },
 
@@ -8490,6 +8495,20 @@
           this.toast(label);
         });
 
+        // Switch between authorized organization branches; every RPC still validates access server-side.
+        const branchSwitcher = document.getElementById("branchSwitcher");
+        if (branchSwitcher) branchSwitcher.addEventListener("change", async () => {
+          const branch = (SupabaseService.capabilities?.ownerBranches || []).find(b => b.parlour_id === branchSwitcher.value);
+          if (!branch || branch.parlour_id === SupabaseService.activeParlourId) return;
+          SupabaseService.activeParlourId = branch.parlour_id;
+          SupabaseService.activeMemberRole = branch.role;
+          this.ensureOwnerStateScopedToParlour(branch.parlour_id);
+          SupabaseService.setActiveMode("owner");
+          this.renderHeader();
+          await this.refreshOwnerAppointments();
+          this.renderAll();
+        });
+
         // FAB New Booking
         document.getElementById("fabNewBooking").addEventListener("click", () => {
           this.openBookingModal();
@@ -8722,6 +8741,20 @@
         if (demoPill) {
           demoPill.textContent = connected ? this.t("supaConnectedBadge") : this.t("supaLocalBadge");
           demoPill.classList.toggle("connected", connected);
+        }
+        const branchSwitcher = document.getElementById("branchSwitcher");
+        if (branchSwitcher) {
+          const branches = Array.isArray(SupabaseService.capabilities?.ownerBranches) ? SupabaseService.capabilities.ownerBranches : [];
+          const showSwitcher = !isCust && branches.length > 1;
+          branchSwitcher.style.display = showSwitcher ? "block" : "none";
+          branchSwitcher.setAttribute("aria-label", this.t("branchSwitcherLabel"));
+          if (showSwitcher) {
+            branchSwitcher.innerHTML = branches.map(branch => {
+              const label = [branch.organization_name, branch.name].filter(Boolean).join(" · ");
+              return `<option value="${Utils.esc(branch.parlour_id)}">${Utils.esc(label || branch.name || "Parlour branch")}</option>`;
+            }).join("");
+            branchSwitcher.value = SupabaseService.activeParlourId || branches[0].parlour_id;
+          }
         }
         if (isCust) {
           if (logoEl) logoEl.innerHTML = Icons.logo;
