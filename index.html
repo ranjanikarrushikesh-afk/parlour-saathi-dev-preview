@@ -10455,7 +10455,7 @@
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">${Utils.esc(this.t("date"))} *</label>
-              <input type="date" class="input" id="bDate" min="${Utils.esc(isEdit ? existing.date : this.getOwnerMinBookingDateISO())}" value="${Utils.esc(defaultDate)}" />
+              <input type="date" class="input" id="bDate" min="${Utils.esc(isEdit ? existing.date : (isCustMode ? this.getCustomerMinBookingDateISO() : this.getOwnerMinBookingDateISO()))}" value="${Utils.esc(defaultDate)}" />
             </div>
             <div class="form-group">
               <label class="form-label">${Utils.esc(this.t("status"))}</label>
