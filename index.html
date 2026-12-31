@@ -6132,7 +6132,7 @@
         if (openM === null || closeM === null || closeM <= openM) return [];
         const bStartM = AvailabilityService.parseTimeToMinutes(breakStartHHMM);
         const bEndM = AvailabilityService.parseTimeToMinutes(breakEndHHMM);
-        const step = Math.max(15, Math.min(60, Number(durationMin) || 30));
+        const step = Math.max(5, Math.min(720, Number(durationMin) || 30));
         const out = [];
         for (let m = openM; m < closeM; m += step) {
           if (bStartM !== null && bEndM !== null && bEndM > bStartM && m >= bStartM && m < bEndM) {
