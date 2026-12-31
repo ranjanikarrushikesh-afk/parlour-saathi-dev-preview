@@ -6837,9 +6837,11 @@
             changed = true;
           }
         }
-        if (!dirtySet.has("slots") && Array.isArray(remoteParlour.slots) && remoteParlour.slots.length > 0) {
-          s.slots = remoteParlour.slots;
-          changed = true;
+        if (!dirtySet.has("slots") && Array.isArray(remoteParlour.slots)) {
+          if (JSON.stringify(s.slots || []) !== JSON.stringify(remoteParlour.slots)) {
+            s.slots = remoteParlour.slots;
+            changed = true;
+          }
         }
         if (!dirtySet.has("logo")) {
           const remoteLogo = remoteParlour.logo || remoteParlour.logo_url || "";
