@@ -5177,7 +5177,7 @@
               const parlourId = String(branch?.parlour_id || "").trim();
               if (!this.isUuid(parlourId) || branch?.status === "suspended") return;
               const displayRole = String(branch?.branch_role || branch?.role || organization?.role || "").trim();
-              if (!["owner", "manager", "receptionist", "org_owner", "org_admin"].includes(displayRole)) return;
+              if (!["owner", "manager", "org_owner", "org_admin"].includes(displayRole)) return;
               // Organization owners inherit owner-level UI capabilities on every branch;
               // server-side RPC authorization remains the source of truth for all writes.
               const role = !branch?.branch_role && organization?.role === "org_owner" ? "owner" : displayRole;
