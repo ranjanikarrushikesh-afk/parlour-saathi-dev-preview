@@ -6041,7 +6041,7 @@
           if (!settings.isClosedDay) {
             const rawSlots = Array.isArray(settings.slots) && settings.slots.length
               ? settings.slots
-              : this.buildSlotsFromWindow(settings.openingHours, settings.closingHours, settings.breakStart, settings.breakEnd, 30);
+              : (settings.autoGenerateSlots === false ? [] : this.buildSlotsFromWindow(settings.openingHours, settings.closingHours, settings.breakStart, settings.breakEnd, 30));
             const slots = rawSlots.filter(slot => {
               const startM = AvailabilityService.parseTimeToMinutes(slot);
               const openM = AvailabilityService.parseTimeToMinutes(settings.openingHours);
@@ -6798,7 +6798,7 @@
         let dow = null;
         if (dateISO && /^\d{4}-\d{2}-\d{2}$/.test(String(dateISO).slice(0, 10))) {
           const [y, m, d] = String(dateISO).slice(0, 10).split("-").map(Number);
-          dow = new Date(y, m - 1, d).getDay();
+          dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
         }
 
         const dayRow = (dow !== null && byDay && byDay[dow]) ? byDay[dow] : null;
@@ -6828,7 +6828,7 @@
             isClosedDay: false,
             slots: configuredSlots.length > 0
               ? configuredSlots
-              : this.buildSlotsFromWindow(dOpen, dClose, dBreakS, dBreakE, 30)
+              : (base.autoGenerateSlots === false ? [] : this.buildSlotsFromWindow(dOpen, dClose, dBreakS, dBreakE, 30))
           };
         }
 
@@ -6844,6 +6844,7 @@
         const closeHHMM = SupabaseService.normalizeTimeHHMM(base.closingHours) || "21:00";
         const breakStartHHMM = SupabaseService.normalizeTimeHHMM(base.breakStart) || "";
         const breakEndHHMM = SupabaseService.normalizeTimeHHMM(base.breakEnd) || "";
+        const configuredSlots = Array.isArray(base.slots) ? base.slots : [];
         return {
           ...base,
           openingHours: openHHMM,
@@ -6851,7 +6852,9 @@
           breakStart: breakStartHHMM,
           breakEnd: breakEndHHMM,
           isClosedDay: false,
-          slots: this.buildSlotsFromWindow(openHHMM, closeHHMM, breakStartHHMM, breakEndHHMM, 30)
+          slots: configuredSlots.length > 0
+            ? configuredSlots
+            : (base.autoGenerateSlots === false ? [] : this.buildSlotsFromWindow(openHHMM, closeHHMM, breakStartHHMM, breakEndHHMM, 30))
         };
       },
 
