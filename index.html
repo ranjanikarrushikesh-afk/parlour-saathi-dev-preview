@@ -6043,6 +6043,7 @@
       customerRadiusKm: null,
       customerLastError: "",
       ownerAppointmentsRefreshing: false,
+      _ownerRefreshQueued: false,
       _authSubmitting: false,
       _authAttemptId: 0,
       isCustomerMode() {
@@ -7099,7 +7100,12 @@
       },
 
       async refreshOwnerAppointments() {
-        if (this.ownerAppointmentsRefreshing) return;
+        if (this.ownerAppointmentsRefreshing) {
+          // A branch switch can happen while the previous branch is still loading.
+          // Queue one fresh pull so the newly selected branch is never left stale/blank.
+          this._ownerRefreshQueued = true;
+          return;
+        }
         if (this.isCustomerMode()) return;
         if (
           !SupabaseService.client ||
@@ -7284,6 +7290,10 @@
           console.warn("Owner appointment refresh failed:", err?.message || err);
         } finally {
           this.ownerAppointmentsRefreshing = false;
+          if (this._ownerRefreshQueued) {
+            this._ownerRefreshQueued = false;
+            Promise.resolve().then(() => this.refreshOwnerAppointments());
+          }
         }
       },
 
