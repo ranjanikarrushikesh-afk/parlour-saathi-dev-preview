@@ -2788,6 +2788,7 @@
         actionLockedCancelledErr: "Cancelled appointments cannot be edited or rescheduled.",
         custLoadingSlots: "Checking available time slots...",
         custNoAvailableSlotErr: "Please select an available time slot.",
+        custNoBookableDateErr: "This parlour has no bookable slots available in the next 31 days.",
         custBookingPendingToast: "Booking request sent! Status: Pending confirmation.",
         locAreaLabel: "Area / Locality",
         locCityLabel: "City",
@@ -3198,6 +3199,7 @@
         actionLockedCancelledErr: "रद्द केलेल्या अपॉइंटमेंट्स संपादित किंवा रीशेड्यूल करता येत नाहीत.",
         custLoadingSlots: "उपलब्ध वेळ स्लॉट तपासत आहे...",
         custNoAvailableSlotErr: "कृपया उपलब्ध वेळ स्लॉट निवडा.",
+        custNoBookableDateErr: "या पार्लरमध्ये पुढील ३१ दिवसांत बुकिंगसाठी वेळ उपलब्ध नाही.",
         custBookingPendingToast: "बुकिंग विनंती पाठवली! स्थिती: प्रलंबित.",
         locAreaLabel: "परिसर / एरिया",
         locCityLabel: "शहर",
@@ -3608,6 +3610,7 @@
         actionLockedCancelledErr: "रद्द किए गए अपॉइंटमेंट एडिट या रीशेड्यूल नहीं किए जा सकते।",
         custLoadingSlots: "उपलब्ध समय स्लॉट जांचे जा रहे हैं...",
         custNoAvailableSlotErr: "कृपया उपलब्ध समय स्लॉट चुनें।",
+        custNoBookableDateErr: "इस पार्लर में अगले 31 दिनों में बुकिंग के लिए कोई समय उपलब्ध नहीं है।",
         custBookingPendingToast: "बुकिंग अनुरोध भेजा गया! स्थिति: लंबित।",
         locAreaLabel: "इलाका / एरिया",
         locCityLabel: "शहर",
@@ -9987,7 +9990,7 @@
           ? this.customerCatalog.services.filter(s => s && s.active !== false)
           : [];
         const minDateISO = this.getCustomerMinBookingDateISO();
-        const todayISO = minDateISO;
+        const todayISO = minDateISO || this.getIndiaNowParts().date;
         const prof = SupabaseService.activeProfile || {};
         const initName = String(prof.full_name || "").trim();
         const initPhone = String(prof.phone || "").trim();
@@ -10166,6 +10169,7 @@
           const indiaNow = this.getIndiaNowParts();
           const currentTodayISO = indiaNow.date;
           const liveMinDateISO = this.getCustomerMinBookingDateISO(getSelectedDuration());
+          if (!liveMinDateISO) return { ok: false, reason: "no_availability" };
           if (!dateStr || dateStr < currentTodayISO || dateStr < liveMinDateISO) {
             return { ok: false, reason: "past_date" };
           }
@@ -10182,12 +10186,22 @@
         };
 
         const formatPastDateTimeError = (dtCheck) => (
-          dtCheck.reason === "past_date" ? this.t("custPastDateErr") : this.t("custPastTimeErr")
+          dtCheck.reason === "no_availability" ? this.t("custNoBookableDateErr")
+            : dtCheck.reason === "past_date" ? this.t("custPastDateErr") : this.t("custPastTimeErr")
         );
 
         const renderSlots = () => {
           const dateVal = cbDate.value || todayISO;
           const dur = getSelectedDuration();
+          const earliestBookableDate = this.getCustomerMinBookingDateISO(dur);
+          if (!earliestBookableDate) {
+            cbTime.value = "";
+            cbTimeRangePreview.textContent = "";
+            cbSlotsWrap.innerHTML = `<div class="small muted">${Utils.esc(this.t("custNoBookableDateErr"))}</div>`;
+            cbSubmitBtn.disabled = true;
+            return;
+          }
+          cbSubmitBtn.disabled = false;
           const settingsForDate = this.getCustomerSettingsForDate(dateVal);
           const busyAppts = this.getCustomerBlockingAppointments(dateVal);
 
