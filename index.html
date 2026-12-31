@@ -2707,7 +2707,7 @@
         bookAgain: "Book Again",
         noHistory: "No visits recorded yet.",
         servicesTab: "Services",
-        whatsappTab: "Receptionist",
+        whatsappTab: "WhatsApp",
         upcomingStat: "Upcoming",
         completedStat: "Completed",
         cancelledStat: "Cancelled",
@@ -3095,7 +3095,7 @@
         bookAgain: "पुन्हा बुक करा",
         noHistory: "अजून कोणतीही भेट नोंद नाही.",
         servicesTab: "सेवा",
-        whatsappTab: "रिसेप्शनिस्ट",
+        whatsappTab: "व्हॉट्सॲप",
         upcomingStat: "पुढील",
         completedStat: "पूर्ण",
         cancelledStat: "रद्द",
@@ -3483,7 +3483,7 @@
         bookAgain: "फिर से बुक करें",
         noHistory: "अभी कोई विज़िट दर्ज नहीं है।",
         servicesTab: "सेवाएं",
-        whatsappTab: "रिसेप्शनिस्ट",
+        whatsappTab: "व्हाट्सएप",
         upcomingStat: "आगामी",
         completedStat: "पूर्ण",
         cancelledStat: "रद्द",
@@ -6057,7 +6057,7 @@
           }
           cursor.setUTCDate(cursor.getUTCDate() + 1);
         }
-        return cursor.toISOString().slice(0, 10);
+        return null;
       },
       getCustomerMinBookingDateISO(duration = 30, startDateISO = null) {
         return this.getNextBookableDateISO(this.getCustomerSettingsForDate, this.getIndiaNowParts(), duration, startDateISO);
@@ -6079,9 +6079,10 @@
           };
         }
         let dow = null;
-        if (dateISO) {
-          const dt = new Date(`${dateISO}T00:00:00`);
-          if (!isNaN(dt.getTime())) dow = dt.getDay();
+        if (dateISO && /^\d{4}-\d{2}-\d{2}$/.test(String(dateISO))) {
+          const [year, month, day] = String(dateISO).split("-").map(Number);
+          const dt = new Date(Date.UTC(year, month - 1, day));
+          if (Number.isFinite(dt.getTime()) && dt.toISOString().slice(0, 10) === dateISO) dow = dt.getUTCDay();
         }
         const dayRow = (dow !== null ? hours.find(h => Number(h.day_of_week) === dow) : null) || hours[0];
         if (!dayRow || dayRow.is_open === false) {
