@@ -4623,68 +4623,24 @@
 
       async getMyProfile(isCurrentAttempt = null) {
         if (!this.client || !this.session?.user?.id) return null;
-        const userId = this.session.user.id;
-        const maxAttempts = 1 + (this.AUTH_MAX_RETRIES || 0);
-        let lastErr = null;
-        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-          if (typeof isCurrentAttempt === "function" && !isCurrentAttempt()) return null;
-          const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-          this.trackAuthController(controller);
-          try {
-            let query = this.client
-              .from("profiles")
-              .select("id, full_name, phone, created_at")
-              .eq("id", userId)
-              .maybeSingle();
-            if (controller && query && typeof query.abortSignal === "function") {
-              query = query.abortSignal(controller.signal);
-            }
-            const { data, error } = await this.withTimeout(
-              query,
-              this.AUTH_TIMEOUT_MS,
-              "getMyProfile",
-              controller
-            );
-            if (typeof isCurrentAttempt === "function" && !isCurrentAttempt()) return null;
-            if (error) {
-              error.operation = error.operation || "getMyProfile";
-              throw error;
-            }
-            this.activeProfile = data || null;
-            return this.activeProfile;
-          } catch (err) {
-            lastErr = err;
-            const isTransient = err?.code === "TIMEOUT" || /network|fetch|aborted|timeout/i.test(String(err?.message || ""));
-            if (typeof isCurrentAttempt === "function" && !isCurrentAttempt()) return null;
-            if (!isTransient || attempt >= maxAttempts) throw lastErr;
-            await new Promise(r => setTimeout(r, this.AUTH_RETRY_DELAY_MS || 350));
-          } finally {
-            this.releaseAuthController(controller);
-          }
-        }
-        throw lastErr || new Error("Failed to load profile.");
+        if (typeof isCurrentAttempt === "function" && !isCurrentAttempt()) return null;
+        const { data, error } = await this.withTimeout(this.client.rpc("get_my_profile"), this.AUTH_TIMEOUT_MS, "getMyProfile");
+        if (typeof isCurrentAttempt === "function" && !isCurrentAttempt()) return null;
+        if (error) throw new Error(`get_my_profile: ${error.message}`);
+        this.activeProfile = data && typeof data === "object" ? data : null;
+        return this.activeProfile;
       },
 
       async upsertMyProfile({ full_name, phone }) {
-        if (!this.client || !this.session?.user?.id) {
-          throw new Error("Please sign in first.");
-        }
-        const cleanName = String(full_name || "").trim();
-        const cleanPhone = Utils.cleanPhone(phone);
+        if (!this.client || !this.session?.user?.id) throw new Error("Please sign in first.");
+        const cleanName=String(full_name||"").trim(), cleanPhone=Utils.cleanPhone(phone);
         if (!cleanName) throw new Error("Full name is required.");
         if (!Utils.isValidPhone(cleanPhone)) throw new Error("Please enter a valid 10-digit mobile number.");
-        const { data, error } = await this.client
-          .from("profiles")
-          .upsert(
-            { id: this.session.user.id, full_name: cleanName, phone: cleanPhone },
-            { onConflict: "id" }
-          )
-          .select("id, full_name, phone, created_at")
-          .single();
-        if (error) throw error;
-        this.activeProfile = data;
-        await this.resolveAccountCapabilities().catch(() => null);
-        return data;
+        const {data,error}=await this.withTimeout(this.client.rpc("save_my_profile",{p_full_name:cleanName,p_phone:cleanPhone}),this.AUTH_TIMEOUT_MS,"saveMyProfile");
+        if(error)throw new Error(`save_my_profile: ${error.message}`);
+        this.activeProfile=data||null;
+        await this.resolveAccountCapabilities().catch(()=>null);
+        return this.activeProfile;
       },
 
       // Authoritative capability check strictly from Supabase tables (parlour_members + profiles).
@@ -5259,175 +5215,65 @@
 
       // Returns { failures: [{key,label,message,dirtyKeys}], notStored: [label], logoUrl }.
       // options.only limits the attempt to those failure keys (used by the dashboard Retry).
-      async persistOnboardingExtras(parlourId, payload, options = {}) {
-        const failures = [];
-        const notStored = [];
-        let logoUrl = "";
-        const only = Array.isArray(options.only) ? new Set(options.only) : null;
-        const wants = key => !only || only.has(key);
-        const fail = (key, label, err, dirtyKeys = []) =>
-          failures.push({ key, label, message: err?.message || String(err), dirtyKeys });
-
-        const updateRow = async (values, operation) => {
-          const { data, error } = await this.withTimeout(
-            this.client.from("parlours").update(values).eq("id", parlourId).select("id"),
-            this.AUTH_TIMEOUT_MS,
-            operation
-          );
-          if (error) throw error;
-          // RLS can filter an update to zero rows without raising an error
-          if (!Array.isArray(data) || data.length === 0) throw new Error("No row was updated (check permissions).");
-        };
-
-        const fields = [
-          ["whatsapp_number", "WhatsApp number", ["whatsappNumber"], Utils.cleanPhone(payload.whatsappNumber || payload.phone || "") || undefined],
-          ["owner_name", "Owner name", ["ownerName"], String(payload.ownerName || "").trim() || undefined],
-          ["contact_number", "Contact number", ["contactNumber"], Utils.cleanPhone(payload.phone || "") || undefined],
-          ["default_duration", "Default slot duration", ["defaultDuration"], Number(payload.defaultDuration) > 0 ? Number(payload.defaultDuration) : undefined],
-          ["auto_generate_slots", "Auto-generate slots setting", ["autoGenerateSlots"], typeof payload.autoGenerateSlots === "boolean" ? payload.autoGenerateSlots : undefined],
-          ["slots", "Booking slots", ["slots"], Array.isArray(payload.slots) ? payload.slots : undefined]
-        ].filter(f => f[3] !== undefined && wants(f[0]));
-        const hasLogo = String(payload.logo || "").startsWith("data:") && wants("logo_url");
-
-        let row = null;
-        try {
-          const { data, error } = await this.withTimeout(
-            this.client.from("parlours").select("*").eq("id", parlourId).maybeSingle(),
-            this.AUTH_TIMEOUT_MS,
-            "inspectParlourColumns"
-          );
-          if (error) throw error;
-          if (!data) throw new Error("The parlour row could not be read.");
-          row = data;
-        } catch (err) {
-          fields.forEach(f => fail(f[0], f[1], err, f[2]));
-          if (hasLogo) fail("logo_url", "Logo", err);
-          if (options.updateCore && wants("core")) fail("core", "Parlour details", err, ["parlourName", "contactNumber", "address", "area", "city", "state", "pincode", "latitude", "longitude"]);
-          return { failures, notStored, logoUrl };
+      async persistOnboardingExtras(parlourId,payload,options={}) {
+        const failures=[],notStored=[];let logoUrl="";
+        const only=Array.isArray(options.only)?new Set(options.only):null;
+        const wants=k=>!only||only.has(k);
+        const fail=(key,label,err,dirtyKeys=[])=>failures.push({key,label,message:err?.message||String(err),dirtyKeys});
+        const settings={},dirty=[];
+        const add=(key,field,value)=>{if(value===undefined||!wants(key))return;settings[field]=value;dirty.push(field);};
+        if(options.updateCore&&wants("core")){
+          add("core","parlourName",String(payload.parlourName||"").trim());
+          add("core","contactNumber",Utils.cleanPhone(payload.phone||""));
+          add("core","address",String(payload.address||"").trim());
+          add("core","area",String(payload.area||"").trim());
+          add("core","city",String(payload.city||"").trim());
+          add("core","state",String(payload.state||"").trim());
+          add("core","pincode",String(payload.pincode||"").trim());
+          add("core","latitude",payload.latitude??null);
+          add("core","longitude",payload.longitude??null);
         }
-
-        if (options.updateCore && wants("core") && String(row.status || "draft") === "draft") {
-          const core = {
-            name: payload.parlourName, parlour_name: payload.parlourName, phone: payload.phone,
-            address: payload.address, area: payload.area || null, city: payload.city,
-            state: payload.state, pincode: payload.pincode || null,
-            latitude: payload.latitude ?? null, longitude: payload.longitude ?? null
-          };
-          Object.keys(core).forEach(k => { if (!(k in row) || core[k] === undefined) delete core[k]; });
-          try {
-            if (Object.keys(core).length) await updateRow(core, "saveOnboardingCore");
-          } catch (err) {
-            fail("core", "Parlour details", err, ["parlourName", "contactNumber", "address", "area", "city", "state", "pincode", "latitude", "longitude"]);
+        add("whatsapp_number","whatsappNumber",Utils.cleanPhone(payload.whatsappNumber||payload.phone||"")||undefined);
+        add("owner_name","ownerName",String(payload.ownerName||"").trim()||undefined);
+        add("contact_number","contactNumber",Utils.cleanPhone(payload.phone||"")||undefined);
+        add("default_duration","defaultDuration",Number(payload.defaultDuration)>0?Number(payload.defaultDuration):undefined);
+        add("auto_generate_slots","autoGenerateSlots",typeof payload.autoGenerateSlots==="boolean"?payload.autoGenerateSlots:undefined);
+        add("slots","slots",Array.isArray(payload.slots)?payload.slots:undefined);
+        if(dirty.length){
+          try{
+            const {data,error}=await this.withTimeout(this.client.rpc("save_owner_parlour_settings",{
+              p_parlour_id:parlourId,p_settings:settings,p_dirty_fields:Array.from(new Set(dirty)),p_business_hours:null
+            }),this.AUTH_TIMEOUT_MS,"saveOnboardingExtrasRpc");
+            if(error)throw new Error(error.message);
+            if(!data?.ok||data.parlour_id!==parlourId)throw new Error("The server did not confirm the settings update.");
+          }catch(err){
+            const allDirty=Array.from(new Set(dirty));
+            fail("settings","Parlour settings",err,allDirty);
           }
         }
-
-        // Columns that do not exist in this schema cannot be saved; report them as device-only
-        const extra = {};
-        const attempted = fields.filter(f => {
-          if (f[0] in row) { extra[f[0]] = f[3]; return true; }
-          if (f[0] !== "owner_name" && f[0] !== "contact_number") notStored.push(f[1]);
-          return false;
-        });
-        if (attempted.length) {
-          try {
-            await updateRow(extra, "saveOnboardingExtras");
-          } catch (err) {
-            attempted.forEach(f => fail(f[0], f[1], err, f[2]));
-          }
+        if(String(payload.logo||"").startsWith("data:")&&wants("logo_url")){
+          fail("logo_url","Logo",new Error("Logo upload is not enabled yet in Dev. Storage bucket and branch-scoped upload policies must be completed before saving a logo."));
         }
-
-        // Logo: upload to Storage, then save the public URL. Base64 is never written to the database.
-        if (hasLogo) {
-          try {
-            if (!("logo_url" in row)) throw new Error("parlours.logo_url column is not available.");
-            const cache = this._onboardingLogoUpload;
-            let url = cache && cache.parlourId === parlourId && cache.data === payload.logo ? cache.url : "";
-            if (!url) {
-              const uploaded = await this.withTimeout(
-                this.uploadParlourLogo(parlourId, this.dataUrlToBlob(payload.logo)),
-                this.AUTH_TIMEOUT_MS,
-                "uploadOnboardingLogo"
-              );
-              url = uploaded.publicUrl;
-              this._onboardingLogoUpload = { parlourId, data: payload.logo, url };
-            }
-            await updateRow({ logo_url: url }, "saveOnboardingLogoUrl");
-            logoUrl = url;
-            this._onboardingLogoUpload = null;
-            // Old object is removed only after both the upload and the database update succeeded
-            if (row.logo_url && row.logo_url !== url) {
-              this.removeParlourLogo(parlourId, row.logo_url).catch(() => {});
-            }
-          } catch (err) {
-            fail("logo_url", "Logo", err);
-          }
-        }
-
-        return { failures, notStored, logoUrl };
+        return {failures,notStored,logoUrl};
       },
 
       // Publish checks read Supabase (not local state), because that is what customers will see.
       async getPublishReadiness(parlourId) {
-        if (!this.client || !parlourId) throw new Error("Missing parlour connection.");
-        const results = await this.withTimeout(Promise.all([
-          this.client.from("parlours").select("*").eq("id", parlourId).maybeSingle(),
-          this.client.from("services").select("id, name, is_active").eq("parlour_id", parlourId),
-          this.client.from("business_hours").select("*").eq("parlour_id", parlourId)
-        ]), this.AUTH_TIMEOUT_MS, "publishReadiness");
-        const failed = results.find(r => r.error);
-        if (failed) throw new Error(failed.error.message || String(failed.error));
-        const [parlour, services, hours] = results.map(r => r.data);
-        if (!parlour) throw new Error("Parlour record was not found.");
-
-        const text = v => String(v ?? "").trim();
-        const missing = [];
-        if (!text(parlour.parlour_name || parlour.name)) missing.push("Add the parlour name (Settings).");
-        if (!Utils.isValidPhone(parlour.contact_number || parlour.phone || "")) missing.push("Add a valid 10-digit contact number (Settings).");
-        if (!text(parlour.address)) missing.push("Add the parlour address (Settings).");
-        if (!text(parlour.city)) missing.push("Add the city (Settings).");
-        if (!(services || []).some(sv => sv.is_active === true && text(sv.name))) missing.push("Add at least one active service (Services tab).");
-
-        const toMin = v => {
-          const t = this.normalizeTimeHHMM(v);
-          return t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null;
-        };
-        const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]; // day_of_week 0 = Sunday
-        const open = (hours || []).filter(h => h.is_open !== false && h.is_closed !== true);
-        if (!open.length) missing.push("Set business hours with at least one open day (Settings).");
-        open.forEach(h => {
-          const day = days[Number(h.day_of_week)] || "a day";
-          const o = toMin(h.opening_time || h.open_time);
-          const c = toMin(h.closing_time || h.close_time);
-          if (o === null || c === null || c <= o) {
-            missing.push(`Fix opening/closing time for ${day}.`);
-          } else if (h.break_start || h.break_end) {
-            const bs = toMin(h.break_start);
-            const be = toMin(h.break_end);
-            if (bs === null || be === null || be <= bs || bs < o || be > c) missing.push(`Fix break time for ${day}.`);
-          }
-        });
-        return { status: text(parlour.status).toLowerCase(), missing };
+        if(!this.client||!parlourId)throw new Error("Missing parlour connection.");
+        const {data,error}=await this.withTimeout(this.client.rpc("get_owner_publish_readiness",{p_parlour_id:parlourId}),this.AUTH_TIMEOUT_MS,"getOwnerPublishReadiness");
+        if(error)throw new Error(`get_owner_publish_readiness: ${error.message}`);
+        if(!data||typeof data.status!=="string"||!Array.isArray(data.missing))throw new Error("Publish readiness response is invalid.");
+        return {status:data.status.toLowerCase(),missing:data.missing};
       },
 
       // Explicit Owner action only. Success requires Supabase to return the row as published.
-      async publishParlour(parlourId, hasUnsaved = () => false) {
-        if (this.activeMemberRole !== "owner") throw new Error("Only the parlour owner can publish.");
-        const ready = await this.getPublishReadiness(parlourId);
-        if (ready.status === "published") return { ok: true, status: "published", missing: [] };
-        if (ready.status !== "draft") throw new Error(`A parlour with status "${ready.status || "unknown"}" cannot be published here.`);
-        if (ready.missing.length) return { ok: false, status: ready.status, missing: ready.missing };
-        // A change may have started while the checks were running
-        if (hasUnsaved()) return { ok: false, status: ready.status, missing: ["Wait until all service changes are saved, then publish."] };
-        const { data, error } = await this.withTimeout(
-          this.client.from("parlours").update({ status: "published" }).eq("id", parlourId).eq("status", "draft").select("id, status"),
-          this.AUTH_TIMEOUT_MS,
-          "publishParlour"
-        );
-        if (error) throw new Error(error.message || String(error));
-        if (!Array.isArray(data) || data[0]?.status !== "published" || data[0]?.id !== parlourId) {
-          throw new Error("Supabase did not update the status (check permissions).");
-        }
-        return { ok: true, status: "published", missing: [] };
+      async publishParlour(parlourId,hasUnsaved=()=>false) {
+        if(this.activeMemberRole!=="owner")throw new Error("Only the parlour owner can publish.");
+        if(hasUnsaved())return {ok:false,status:"draft",missing:["Wait until all service changes are saved, then publish."]};
+        const {data,error}=await this.withTimeout(this.client.rpc("publish_owner_parlour",{p_parlour_id:parlourId}),this.AUTH_TIMEOUT_MS,"publishOwnerParlour");
+        if(error)throw new Error(`publish_owner_parlour: ${error.message}`);
+        if(!data||typeof data.ok!=="boolean")throw new Error("Publish response was not confirmed.");
+        return {ok:data.ok,status:data.status,missing:Array.isArray(data.missing)?data.missing:[]};
       },
 
       // Pull only the authenticated owner's parlour data (RLS enforced)
@@ -5435,70 +5281,19 @@
       // customers (id, parlour_id, user_id, name, phone), appointments (start_time, end_time, total_amount),
       // and appointment_services (appointment_id, service_id, service_price, duration_minutes).
       async pullOwnerData(parlourId) {
-        if (!this.client || !parlourId) throw new Error("Missing parlour connection.");
-        const settled = await Promise.allSettled([
-          this.client.from("parlours").select("*").eq("id", parlourId).maybeSingle(),
-          this.client.from("business_hours").select("*").eq("parlour_id", parlourId),
-          this.client.from("services").select("id, parlour_id, name, description, price, duration_minutes, is_active").eq("parlour_id", parlourId),
-          this.client.from("customers").select("id, parlour_id, user_id, name, phone, created_at").eq("parlour_id", parlourId),
-          this.client.from("appointments").select("id, parlour_id, customer_id, customer_user_id, appointment_date, start_time, end_time, total_amount, status, notes").eq("parlour_id", parlourId)
-        ]);
-        const errors = {};
-        const unwrap = (res, name) => {
-          if (res.status === "rejected") {
-            errors[name] = res.reason?.message || String(res.reason || "Request failed");
-            return { ok: false, data: null };
-          }
-          if (res.value?.error) {
-            errors[name] = res.value.error.message || String(res.value.error);
-            return { ok: false, data: null };
-          }
-          return { ok: true, data: res.value?.data };
-        };
-        const parlourOut = unwrap(settled[0], "parlours");
-        const hoursOut = unwrap(settled[1], "business_hours");
-        const servicesOut = unwrap(settled[2], "services");
-        const customersOut = unwrap(settled[3], "customers");
-        const apptsOut = unwrap(settled[4], "appointments");
-
-        const appts = apptsOut.ok && Array.isArray(apptsOut.data) ? apptsOut.data : [];
-        let apptServices = [];
-        let apptServicesLoaded = apptsOut.ok;
-        if (apptsOut.ok && appts.length > 0) {
-          try {
-            const apptIds = appts.map(a => a.id);
-            const asRes = await this.client
-              .from("appointment_services")
-              .select("id, appointment_id, service_id, service_price, duration_minutes")
-              .in("appointment_id", apptIds);
-            if (asRes?.error) {
-              errors.appointment_services = asRes.error.message || String(asRes.error);
-              apptServicesLoaded = false;
-            } else {
-              apptServices = Array.isArray(asRes?.data) ? asRes.data : [];
-            }
-          } catch (err) {
-            errors.appointment_services = err?.message || String(err);
-            apptServicesLoaded = false;
-          }
-        }
-
+        if(!this.client||!parlourId)throw new Error("Missing parlour connection.");
+        const {data,error}=await this.withTimeout(this.client.rpc("get_owner_parlour_data",{p_parlour_id:parlourId}),this.AUTH_TIMEOUT_MS,"getOwnerParlourData");
+        if(error)throw new Error(`get_owner_parlour_data: ${error.message}`);
+        if(!data||typeof data!=="object")throw new Error("Owner dashboard returned an invalid response.");
         return {
-          parlour: parlourOut.ok ? parlourOut.data : null,
-          businessHours: hoursOut.ok && Array.isArray(hoursOut.data) ? hoursOut.data : [],
-          services: servicesOut.ok && Array.isArray(servicesOut.data) ? servicesOut.data : [],
-          customers: customersOut.ok && Array.isArray(customersOut.data) ? customersOut.data : [],
-          appointments: appts,
-          appointmentServices: apptServices,
-          loaded: {
-            parlour: parlourOut.ok,
-            businessHours: hoursOut.ok,
-            services: servicesOut.ok,
-            customers: customersOut.ok,
-            appointments: apptsOut.ok,
-            appointmentServices: apptServicesLoaded
-          },
-          errors
+          parlour:data.parlour||null,
+          businessHours:Array.isArray(data.businessHours)?data.businessHours:[],
+          services:Array.isArray(data.services)?data.services:[],
+          customers:Array.isArray(data.customers)?data.customers:[],
+          appointments:Array.isArray(data.appointments)?data.appointments:[],
+          appointmentServices:Array.isArray(data.appointmentServices)?data.appointmentServices:[],
+          loaded:data.loaded||{parlour:true,businessHours:true,services:true,customers:true,appointments:true,appointmentServices:true},
+          errors:data.errors||{}
         };
       },
 
@@ -5554,119 +5349,46 @@
 
       // Change the parlour logo ("" removes it). The previous file is deleted only after Supabase
       // returns the expected row holding the new value.
-      async setParlourLogoUrl(parlourId, url) {
-        if (!this.client || !parlourId) throw new Error("Missing parlour connection.");
-        const { data: row, error: readErr } = await this.withTimeout(
-          this.client.from("parlours").select("*").eq("id", parlourId).maybeSingle(), this.AUTH_TIMEOUT_MS, "readLogo");
-        if (readErr) throw new Error(`parlours: ${readErr.message}`);
-        if (!row || !("logo_url" in row)) throw new Error("The parlour logo field could not be read.");
-        const values = { logo_url: url || null };
-        if ("logo" in row) values.logo = url || null;
-        const { data, error } = await this.withTimeout(
-          this.client.from("parlours").update(values).eq("id", parlourId).select("id, logo_url"), this.AUTH_TIMEOUT_MS, "saveLogo");
-        if (error) throw new Error(`parlours: ${error.message}`);
-        if (!Array.isArray(data) || data.length !== 1 || data[0].id !== parlourId || (data[0].logo_url || "") !== (url || "")) {
-          throw new Error("The logo change was not confirmed (no parlour row updated).");
-        }
-        const old = row.logo_url || row.logo || "";
-        if (old && old !== url) await this.removeParlourLogo(parlourId, old).catch(err => console.warn("Old logo not removed:", err?.message || err));
+      async setParlourLogoUrl(parlourId,url) {
+        if(!this.client||!parlourId)throw new Error("Missing parlour connection.");
+        const {data,error}=await this.withTimeout(this.client.rpc("save_owner_parlour_settings",{p_parlour_id:parlourId,p_settings:{logoUrl:url||null},p_dirty_fields:["logoUrl"],p_business_hours:null}),this.AUTH_TIMEOUT_MS,"saveParlourLogoUrl");
+        if(error)throw new Error(`save_owner_parlour_settings: ${error.message}`);
+        if(!data?.ok||data.parlour_id!==parlourId)throw new Error("Logo URL change was not confirmed.");
       },
 
-      async pushOwnerSettings(parlourId, settings, language, dirtyFields = []) {
-        if (!this.client || !parlourId) throw new Error("Missing parlour connection.");
-        const dirtySet = new Set(Array.isArray(dirtyFields) ? dirtyFields : []);
-
-        // 1. Update core parlour profile fields only (matching existing schema keys safely)
-        const { data: existingParlour, error: readErr } = await this.client
-          .from("parlours")
-          .select("*")
-          .eq("id", parlourId)
-          .maybeSingle();
-        if (readErr) throw new Error(`parlours: ${readErr.message}`);
-        if (!existingParlour) throw new Error("parlours: record not found, nothing was saved.");
-        let logoPending = false; // a local preview that was never uploaded
-
-        if (existingParlour) {
-          const parlourPayload = {};
-          const setTextSafe = (col, val, dirtyKey) => {
-            if (!(col in existingParlour)) return;
-            const cleanVal = String(val ?? "").trim();
-            // Never overwrite an existing non-empty Supabase value with blank/NULL unless explicitly edited by the user
-            if (cleanVal !== "" || dirtySet.has(dirtyKey)) {
-              parlourPayload[col] = cleanVal || null;
-            }
-          };
-          const setCoordSafe = (col, val, min, max, dirtyKey) => {
-            if (!(col in existingParlour)) return;
-            const parsed = LocationService.parseCoord(val, min, max);
-            if (parsed !== null || dirtySet.has(dirtyKey)) {
-              parlourPayload[col] = parsed;
-            }
-          };
-
-          if ("parlour_name" in existingParlour && (String(settings.parlourName || "").trim() !== "" || dirtySet.has("parlourName"))) {
-            parlourPayload.parlour_name = String(settings.parlourName || "").trim();
-          }
-          if ("name" in existingParlour && !("parlour_name" in existingParlour) && (String(settings.parlourName || "").trim() !== "" || dirtySet.has("parlourName"))) {
-            parlourPayload.name = String(settings.parlourName || "").trim();
-          }
-          setTextSafe("owner_name", settings.ownerName, "ownerName");
-          setTextSafe("contact_number", settings.contactNumber, "contactNumber");
-          if (!("contact_number" in existingParlour)) {
-            setTextSafe("phone", settings.contactNumber, "contactNumber");
-          }
-          setTextSafe("whatsapp_number", settings.whatsappNumber, "whatsappNumber");
-          setTextSafe("address", settings.address, "address");
-          setTextSafe("area", settings.area, "area");
-          setTextSafe("city", settings.city, "city");
-          setTextSafe("state", settings.state, "state");
-          setTextSafe("pincode", settings.pincode, "pincode");
-          setCoordSafe("latitude", settings.latitude, -90, 90, "latitude");
-          setCoordSafe("longitude", settings.longitude, -180, 180, "longitude");
-          if ("language" in existingParlour) parlourPayload.language = language;
-          if ("default_duration" in existingParlour && (Number(settings.defaultDuration) > 0 || dirtySet.has("defaultDuration"))) {
-            parlourPayload.default_duration = Number(settings.defaultDuration) || 30;
-          }
-          if ("auto_generate_slots" in existingParlour && (typeof settings.autoGenerateSlots === "boolean" || dirtySet.has("autoGenerateSlots"))) {
-            parlourPayload.auto_generate_slots = settings.autoGenerateSlots !== false;
-          }
-          if ("slots" in existingParlour && Array.isArray(settings.slots) && (settings.slots.length > 0 || dirtySet.has("slots"))) {
-            parlourPayload.slots = settings.slots;
-          }
-          // Logo columns are written only for an explicit logo change, so a stale device cannot restore an old URL
-          if (dirtySet.has("logo")) {
-            const logoVal = String(settings.logo || "").trim();
-            if (logoVal.startsWith("data:")) {
-              logoPending = true;
-            } else {
-              if ("logo" in existingParlour) parlourPayload.logo = logoVal || null;
-              if ("logo_url" in existingParlour) parlourPayload.logo_url = logoVal || null;
-            }
-          }
-
-          if (Object.keys(parlourPayload).length > 0) {
-            const { data: updated, error } = await this.client.from("parlours").update(parlourPayload).eq("id", parlourId).select("id");
-            if (error) throw new Error(`parlours: ${error.message}`);
-            if (!Array.isArray(updated) || updated.length !== 1) throw new Error("parlours: no row was updated (check permissions).");
-          }
+      async pushOwnerSettings(parlourId,settings,language,dirtyFields=[]) {
+        if(!this.client||!parlourId)throw new Error("Missing parlour connection.");
+        const dirty=Array.from(new Set((Array.isArray(dirtyFields)?dirtyFields:[]).filter(k=>k!=="logo"))), dirtySet=new Set(Array.isArray(dirtyFields)?dirtyFields:[]), payload={};
+        const map={parlourName:"parlourName",ownerName:"ownerName",contactNumber:"contactNumber",whatsappNumber:"whatsappNumber",address:"address",area:"area",city:"city",state:"state",pincode:"pincode",latitude:"latitude",longitude:"longitude",defaultDuration:"defaultDuration",autoGenerateSlots:"autoGenerateSlots",slots:"slots"};
+        Object.entries(map).forEach(([key,field])=>{if(dirtySet.has(key))payload[field]=settings?.[key]??null;});
+        let logoPending=false;
+        if(dirtySet.has("logo")){const logo=String(settings?.logo||"").trim();if(logo.startsWith("data:"))logoPending=true;else payload.logoUrl=logo||null;if(!dirty.includes("logoUrl"))dirty.push("logoUrl");}
+        const pushHours=["openingHours","closingHours","breakStart","breakEnd"].some(k=>dirtySet.has(k)), pushHolidays=dirtySet.has("weeklyHolidays");
+        let hoursPayload=null;
+        if(pushHours||pushHolidays){
+          const validation=this.validateBusinessHours(settings);
+          if(pushHours&&!validation.ok)throw new Error(`business_hours: ${validation.error}`);
+          const open0=validation.normOpen||this.normalizeTimeHHMM(settings?.openingHours)||"09:00";
+          const close0=validation.normClose||this.normalizeTimeHHMM(settings?.closingHours)||"21:00";
+          const breakS0=validation.normBreakS||"",breakE0=validation.normBreakE||"";
+          const holidays=Array.isArray(settings?.weeklyHolidays)?Array.from(new Set(settings.weeklyHolidays.map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<=6))):[];
+          const byDay=settings?.businessHoursByDay&&typeof settings.businessHoursByDay==="object"?settings.businessHoursByDay:{};
+          hoursPayload=[0,1,2,3,4,5,6].map(dayIdx=>{
+            const cached=byDay[dayIdx]||null;
+            const isOpen=pushHolidays?!holidays.includes(dayIdx):(cached&&typeof cached.isOpen==="boolean"?cached.isOpen:!holidays.includes(dayIdx));
+            const uniform=pushHours||!cached;
+            const o=uniform?open0:(this.normalizeTimeHHMM(cached.openingTime)||open0);
+            const cl=uniform?close0:(this.normalizeTimeHHMM(cached.closingTime)||close0);
+            const bs=uniform?(dirtySet.has("breakStart")||breakS0?breakS0:(this.normalizeTimeHHMM(cached?.breakStart)||"")):(this.normalizeTimeHHMM(cached.breakStart)||"");
+            const be=uniform?(dirtySet.has("breakEnd")||breakE0?breakE0:(this.normalizeTimeHHMM(cached?.breakEnd)||"")):(this.normalizeTimeHHMM(cached.breakEnd)||"");
+            if(isOpen){const v=this.validateBusinessHours({openingHours:o,closingHours:cl,breakStart:bs,breakEnd:be});if(!v.ok)throw new Error(`business_hours (day ${dayIdx}): ${v.error}`);return {day_of_week:dayIdx,is_open:true,opening_time:v.normOpen,closing_time:v.normClose,break_start:v.normBreakS||null,break_end:v.normBreakE||null};}
+            return {day_of_week:dayIdx,is_open:false,opening_time:o||null,closing_time:cl||null,break_start:bs||null,break_end:be||null};
+          });
         }
-
-        // 1b. Keep authenticated owner's profiles row in sync (never overwrite valid values with blank)
-        const profName = String(settings.ownerName || "").trim();
-        const profPhone = Utils.cleanPhone(settings.contactNumber || "");
-        if (this.session?.user?.id && (dirtySet.has("ownerName") || dirtySet.has("contactNumber"))) {
-          const curName = String(this.activeProfile?.full_name || "").trim();
-          const curPhone = Utils.cleanPhone(this.activeProfile?.phone || "");
-          const nextName = profName || curName;
-          const nextPhone = Utils.isValidPhone(profPhone) ? profPhone : curPhone;
-          if (nextName && Utils.isValidPhone(nextPhone) && (nextName !== curName || nextPhone !== curPhone)) {
-            await this.upsertMyProfile({ full_name: nextName, phone: nextPhone });
-          }
-        }
-
-        // 2. Write opening/closing/break timings to 'business_hours' table
-        await this.pushBusinessHours(parlourId, settings, dirtyFields);
-        return { logoPending };
+        const {data,error}=await this.withTimeout(this.client.rpc("save_owner_parlour_settings",{p_parlour_id:parlourId,p_settings:payload,p_dirty_fields:dirty,p_business_hours:hoursPayload}),this.AUTH_TIMEOUT_MS,"saveOwnerParlourSettings");
+        if(error)throw new Error(`save_owner_parlour_settings: ${error.message}`);
+        if(!data?.ok||data.parlour_id!==parlourId)throw new Error("Owner settings save was not confirmed.");
+        return {logoPending,result:data};
       },
 
       normalizeTimeHHMM(val) {
@@ -5722,117 +5444,9 @@
         return { ok: true, normOpen, normClose, normBreakS, normBreakE };
       },
 
-      async pushBusinessHours(parlourId, settings, dirtyFields = []) {
-        if (!this.client || !parlourId) {
-          throw new Error("business_hours: Missing Supabase connection or parlour ID.");
-        }
-        const dirtySet = new Set(Array.isArray(dirtyFields) ? dirtyFields : []);
-        const shouldPushHours = dirtySet.has("openingHours") || dirtySet.has("closingHours") || dirtySet.has("breakStart") || dirtySet.has("breakEnd");
-        const shouldPushHolidays = dirtySet.has("weeklyHolidays");
-        if (!shouldPushHours && !shouldPushHolidays) {
-          return { skipped: true, updatedCount: 0, insertedCount: 0 };
-        }
-
-        const validation = this.validateBusinessHours(settings);
-        if (shouldPushHours && !validation.ok) {
-          throw new Error(`business_hours: ${validation.error}`);
-        }
-        const normOpen = validation.normOpen || this.normalizeTimeHHMM(settings?.openingHours) || "09:00";
-        const normClose = validation.normClose || this.normalizeTimeHHMM(settings?.closingHours) || "21:00";
-        const normBreakS = validation.normBreakS || "";
-        const normBreakE = validation.normBreakE || "";
-        const holidays = Array.isArray(settings?.weeklyHolidays)
-          ? Array.from(new Set(settings.weeklyHolidays.map(Number).filter(n => !isNaN(n) && n >= 0 && n <= 6)))
-          : [];
-        const timeoutMs = this.REQUEST_TIMEOUT_MS || 15000;
-
-        // P0-B (V13): Build a complete validated 7-day payload (days 0..6) and issue ONE upsert
-        // on conflict key parlour_id,day_of_week, then verify all 7 unique weekdays were returned.
-        const byDayCache = (settings?.businessHoursByDay && typeof settings.businessHoursByDay === "object")
-          ? settings.businessHoursByDay
-          : {};
-        const rowsToUpsert = [0, 1, 2, 3, 4, 5, 6].map(dayIdx => {
-          const cachedDay = byDayCache[dayIdx] || null;
-          const isOpen = shouldPushHolidays
-            ? !holidays.includes(dayIdx)
-            : (cachedDay && typeof cachedDay.isOpen === "boolean" ? cachedDay.isOpen : !holidays.includes(dayIdx));
-          const useUniformHours = shouldPushHours || !cachedDay;
-          const dayOpen = useUniformHours
-            ? normOpen
-            : (this.normalizeTimeHHMM(cachedDay.openingTime) || normOpen);
-          const dayClose = useUniformHours
-            ? normClose
-            : (this.normalizeTimeHHMM(cachedDay.closingTime) || normClose);
-          const dayBreakS = useUniformHours
-            ? (dirtySet.has("breakStart") || normBreakS ? normBreakS : (this.normalizeTimeHHMM(cachedDay?.breakStart) || ""))
-            : (this.normalizeTimeHHMM(cachedDay.breakStart) || "");
-          const dayBreakE = useUniformHours
-            ? (dirtySet.has("breakEnd") || normBreakE ? normBreakE : (this.normalizeTimeHHMM(cachedDay?.breakEnd) || ""))
-            : (this.normalizeTimeHHMM(cachedDay.breakEnd) || "");
-
-          if (isOpen) {
-            const dv = this.validateBusinessHours({
-              openingHours: dayOpen,
-              closingHours: dayClose,
-              breakStart: dayBreakS,
-              breakEnd: dayBreakE
-            });
-            if (!dv.ok) {
-              throw new Error(`business_hours (day ${dayIdx}): ${dv.error}`);
-            }
-            return {
-              parlour_id: parlourId,
-              day_of_week: dayIdx,
-              is_open: true,
-              opening_time: `${dv.normOpen}:00`,
-              closing_time: `${dv.normClose}:00`,
-              break_start: dv.normBreakS ? `${dv.normBreakS}:00` : null,
-              break_end: dv.normBreakE ? `${dv.normBreakE}:00` : null
-            };
-          }
-          return {
-            parlour_id: parlourId,
-            day_of_week: dayIdx,
-            is_open: false,
-            opening_time: `${dayOpen || normOpen}:00`,
-            closing_time: `${dayClose || normClose}:00`,
-            break_start: dayBreakS ? `${dayBreakS}:00` : null,
-            break_end: dayBreakE ? `${dayBreakE}:00` : null
-          };
-        });
-
-        const payloadDays = new Set(rowsToUpsert.map(r => Number(r.day_of_week)));
-        if (rowsToUpsert.length !== 7 || payloadDays.size !== 7) {
-          throw new Error("business_hours: Internal validation failed (expected 7 unique weekdays).");
-        }
-
-        const upCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-        let upQ = this.client
-          .from("business_hours")
-          .upsert(rowsToUpsert, { onConflict: "parlour_id,day_of_week" })
-          .select("id, day_of_week, is_open, opening_time, closing_time, break_start, break_end");
-        if (upCtrl && upQ && typeof upQ.abortSignal === "function") {
-          upQ = upQ.abortSignal(upCtrl.signal);
-        }
-        const { data: upData, error: upErr } = await this.withTimeout(
-          upQ,
-          timeoutMs,
-          "business_hours:upsert_7days",
-          upCtrl
-        );
-        if (upErr) throw new Error(`business_hours: ${upErr.message}`);
-        if (!Array.isArray(upData)) {
-          throw new Error("business_hours: Verification failed (invalid response).");
-        }
-        const returnedDays = new Set(
-          upData
-            .map(r => Number(r?.day_of_week))
-            .filter(n => Number.isInteger(n) && n >= 0 && n <= 6)
-        );
-        if (returnedDays.size !== 7) {
-          throw new Error(`business_hours: Verification failed (expected 7 unique weekdays, got ${returnedDays.size}).`);
-        }
-        return { skipped: false, upsertedCount: upData.length, rows: upData };
+      async pushBusinessHours(parlourId,settings,dirtyFields=[]) {
+        // Business hours are committed atomically by save_owner_parlour_settings.
+        return {skipped:true,updatedCount:0,insertedCount:0,atomicSettingsRpc:true};
       },
 
       mapStatusToDb(status) {
@@ -5849,88 +5463,28 @@
 
       // Confirmed services (supabaseId) are UPDATEd by id. New ones are upserted with a client-chosen
       // UUID (remoteId), so a retry can never create a second row.
-      async upsertService(parlourId, svc) {
-        if (!this.client || !parlourId) throw new Error("Missing parlour connection.");
-        const id = svc.supabaseId || svc.remoteId;
-        if (!id) throw new Error("Service has no ID.");
-        const row = {
-          parlour_id: parlourId,
-          name: svc.name,
-          description: svc.description || svc.category || "",
-          price: Number(svc.price) || 0,
-          duration_minutes: Number(svc.duration) || 30,
-          is_active: svc.active !== false
-        };
-        const table = this.client.from("services");
-        const query = svc.supabaseId
-          ? table.update(row).eq("id", id).eq("parlour_id", parlourId).select()
-          : table.upsert({ ...row, id }).select();
-        const { data, error } = await this.withTimeout(query, this.AUTH_TIMEOUT_MS, "saveService");
-        if (error) throw new Error(`services: ${error.message}`);
-        const saved = Array.isArray(data) ? data[0] : data;
-        if (!saved || saved.id !== id || saved.is_active !== row.is_active) {
-          throw new Error("services: the save was not confirmed (check permissions).");
-        }
-        return saved;
+      async upsertService(parlourId,svc) {
+        if(!this.client||!parlourId)throw new Error("Missing parlour connection.");
+        const id=svc.supabaseId||svc.remoteId;if(!this.isUuid(id))throw new Error("Service has no valid database ID.");
+        const {data,error}=await this.withTimeout(this.client.rpc("save_owner_service",{p_parlour_id:parlourId,p_service_id:id,p_name:String(svc.name||""),p_description:String(svc.description||svc.category||""),p_price:Number(svc.price)||0,p_duration_minutes:Number(svc.duration)||30,p_is_active:svc.active!==false}),this.AUTH_TIMEOUT_MS,"saveOwnerService");
+        if(error)throw new Error(`save_owner_service: ${error.message}`);
+        if(!data||data.id!==id||data.parlour_id!==parlourId)throw new Error("Service save was not confirmed.");return data;
       },
 
       // Hard delete only when no booking refers to the service; otherwise switch it off so booking
       // records are left untouched. Returns { deleted } or { deactivated } only after confirmation.
-      async deleteService(parlourId, svc) {
-        const id = svc?.supabaseId || svc?.remoteId;
-        if (!this.client || !parlourId || !id) throw new Error("Missing parlour connection or service ID.");
-        const run = async (query, op) => {
-          const { data, error } = await this.withTimeout(query, this.AUTH_TIMEOUT_MS, op);
-          if (error) throw new Error(`services: ${error.message}`);
-          return Array.isArray(data) ? data : [];
-        };
-        const used = await run(this.client.from("appointment_services").select("id").eq("service_id", id).limit(1), "checkServiceUse");
-        if (used.length) {
-          const off = await run(this.client.from("services").update({ is_active: false }).eq("id", id).eq("parlour_id", parlourId).select("id, is_active"), "deactivateService");
-          if (off.length !== 1 || off[0].is_active !== false) throw new Error("services: deactivation was not confirmed (check permissions).");
-          return { deactivated: true };
-        }
-        const gone = await run(this.client.from("services").delete().eq("id", id).eq("parlour_id", parlourId).select("id"), "deleteService");
-        if (gone.length === 1) return { deleted: true };
-        const still = await run(this.client.from("services").select("id").eq("id", id).eq("parlour_id", parlourId), "verifyServiceDeleted");
-        if (still.length) throw new Error("services: the service was not deleted (check permissions).");
-        return { deleted: true };
+      async deleteService(parlourId,svc) {
+        const id=svc?.supabaseId||svc?.remoteId;if(!this.client||!parlourId||!this.isUuid(id))throw new Error("Missing parlour connection or valid service ID.");
+        const {data,error}=await this.withTimeout(this.client.rpc("delete_owner_service",{p_parlour_id:parlourId,p_service_id:id}),this.AUTH_TIMEOUT_MS,"deleteOwnerService");
+        if(error)throw new Error(`delete_owner_service: ${error.message}`);
+        if(!data||(data.deleted!==true&&data.deactivated!==true))throw new Error("Service removal was not confirmed.");return data;
       },
 
-      async upsertCustomer(parlourId, cus) {
-        if (!this.client || !parlourId) return null;
-        const cleanPhone = Utils.cleanPhone(cus.phone);
-        // Find existing customer by parlour_id + phone first (no notes column on customers table)
-        const { data: existing, error: findErr } = await this.client
-          .from("customers")
-          .select("id, parlour_id, user_id, name, phone, created_at")
-          .eq("parlour_id", parlourId)
-          .eq("phone", cleanPhone)
-          .maybeSingle();
-        if (findErr) throw new Error(`customers: ${findErr.message}`);
-
-        if (existing) {
-          if (cus.name && existing.name !== cus.name) {
-            const { data: updated, error: updErr } = await this.client
-              .from("customers")
-              .update({ name: cus.name })
-              .eq("id", existing.id)
-              .eq("parlour_id", parlourId)
-              .select()
-              .single();
-            if (updErr) throw new Error(`customers: ${updErr.message}`);
-            return updated;
-          }
-          return existing;
-        }
-
-        const { data: inserted, error: insErr } = await this.client
-          .from("customers")
-          .insert({ parlour_id: parlourId, name: cus.name, phone: cleanPhone })
-          .select()
-          .single();
-        if (insErr) throw new Error(`customers: ${insErr.message}`);
-        return inserted;
+      async upsertCustomer(parlourId,cus) {
+        if(!this.client||!parlourId)return null;
+        const {data,error}=await this.withTimeout(this.client.rpc("upsert_branch_customer",{p_parlour_id:parlourId,p_name:String(cus.name||""),p_phone:Utils.cleanPhone(cus.phone)}),this.AUTH_TIMEOUT_MS,"upsertBranchCustomer");
+        if(error)throw new Error(`upsert_branch_customer: ${error.message}`);
+        if(!data?.id||data.parlour_id!==parlourId)throw new Error("Customer save was not confirmed.");return data;
       },
 
       // Atomic Owner Booking via PostgreSQL RPC transaction 'save_owner_booking'.
@@ -6818,9 +6372,7 @@
           this._deferredInstallPrompt = e;
           if (this.activeParlourSub === "settings") this.renderSettingsSection();
         });
-        // Dev preview: service worker disabled to avoid stale cross-build caching.
-
-        this.mountStaticIcons();
+this.mountStaticIcons();
         this.bindGlobalEvents();
         this.bindAuthScreenEvents();
         this.applyLanguage();
