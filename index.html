@@ -6038,9 +6038,13 @@
               : this.buildSlotsFromWindow(settings.openingHours, settings.closingHours, settings.breakStart, settings.breakEnd, 30);
             const slots = rawSlots.filter(slot => {
               const startM = AvailabilityService.parseTimeToMinutes(slot);
+              const openM = AvailabilityService.parseTimeToMinutes(settings.openingHours);
               const closeM = AvailabilityService.parseTimeToMinutes(settings.closingHours);
-              if (startM === null || closeM === null || startM + safeDuration > closeM) return false;
-              if (iso === now.date && startM <= now.minutes) return false;
+              const breakStartM = AvailabilityService.parseTimeToMinutes(settings.breakStart);
+              const breakEndM = AvailabilityService.parseTimeToMinutes(settings.breakEnd);
+              if (startM === null || openM === null || closeM === null || startM < openM || startM + safeDuration > closeM) return false;
+              if (breakStartM !== null && breakEndM !== null && startM < breakEndM && startM + safeDuration > breakStartM) return false;
+              if (iso < now.date || (iso === now.date && startM <= now.minutes)) return false;
               return true;
             });
             if (slots.length) return iso;
@@ -10034,7 +10038,14 @@
               cbTimeErr.classList.remove("show");
               hideError();
               renderServices();
-              renderSlots();
+              const durationMinDate = this.getCustomerMinBookingDateISO(getSelectedDuration());
+              cbDate.min = durationMinDate || todayISO;
+              if (durationMinDate && cbDate.value < durationMinDate) {
+                cbDate.value = durationMinDate;
+                loadBusyForSelectedDate();
+              } else {
+                renderSlots();
+              }
             });
           });
         };
@@ -10042,7 +10053,7 @@
         const validateCustomerDateTime = (dateStr, timeStr, nowDate = new Date()) => {
           const indiaNow = this.getIndiaNowParts();
           const currentTodayISO = indiaNow.date;
-          const liveMinDateISO = this.getCustomerMinBookingDateISO();
+          const liveMinDateISO = this.getCustomerMinBookingDateISO(getSelectedDuration());
           if (!dateStr || dateStr < currentTodayISO || dateStr < liveMinDateISO) {
             return { ok: false, reason: "past_date" };
           }
@@ -10595,6 +10606,19 @@
           const activeSettings = isCustMode ? this.getCustomerSettingsForDate(dateVal) : this.getOwnerSettingsForDate(dateVal);
           const activeAppointments = isCustMode ? this.getCustomerBlockingAppointments(dateVal) : this.state.appointments;
           const activeCatalog = isCustMode ? (this.customerCatalog?.services || []) : this.state.services;
+
+          if (!isEdit && !hasCustomTimeOverride) {
+            const nextBookableDate = isCustMode
+              ? this.getCustomerMinBookingDateISO(dur, dateVal)
+              : this.getOwnerMinBookingDateISO(dur, dateVal);
+            if (nextBookableDate && nextBookableDate > dateVal) {
+              bDate.min = isCustMode ? this.getCustomerMinBookingDateISO(dur) : this.getOwnerMinBookingDateISO(dur);
+              bDate.value = nextBookableDate;
+              bTime.value = "";
+              bCustomTime.value = "";
+              return renderSlots();
+            }
+          }
 
           if (!isCustMode && activeSettings.isClosedDay) {
             if (!hasCustomTimeOverride) bTime.value = "";
