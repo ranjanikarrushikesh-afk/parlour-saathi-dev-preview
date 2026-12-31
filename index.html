@@ -2968,6 +2968,27 @@
         parlourSettings: "My Parlour Settings",
         parlourName: "Parlour Name",
         ownerName: "Owner Name",
+        onboardingIntro: "Set up your parlour profile and hours. New parlours start as a draft (private to you until published).",
+        phParlourName: "e.g. Shree Beauty Parlour",
+        phOwnerFullName: "Your full name",
+        phMobileNumber: "10-digit mobile",
+        whatsappOptionalHint: "WhatsApp Number (optional — defaults to Contact Number)",
+        phWhatsAppNumber: "10-digit WhatsApp number",
+        noLogo: "No logo",
+        phAddress: "Shop/Building, Street",
+        phArea: "Locality / Area",
+        phCity: "City",
+        phPincode: "6-digit PIN",
+        latitudeOptional: "Latitude (optional)",
+        phLatitude: "e.g. 19.8762",
+        longitudeOptional: "Longitude (optional)",
+        phLongitude: "e.g. 75.3433",
+        breakStartOptional: "Break Start (optional)",
+        breakEndOptional: "Break End (optional)",
+        createParlour: "Create Parlour",
+        createYourParlour: "Create Your Parlour",
+        creatingLabel: "Creating...",
+        optionalLabel: "optional",
         logoLabel: "Parlour Logo",
         uploadLogo: "Upload Logo",
         removeLogo: "Remove",
@@ -3356,6 +3377,27 @@
         parlourSettings: "माझ्या पार्लरची सेटिंग्ज",
         parlourName: "पार्लरचे नाव",
         ownerName: "पार्लर मालकाचे नाव",
+        onboardingIntro: "तुमच्या पार्लरची माहिती आणि वेळा भरा. नवीन पार्लर सुरुवातीला ड्राफ्टमध्ये राहील (प्रकाशित करेपर्यंत फक्त तुम्हालाच दिसेल).",
+        phParlourName: "उदा. श्री ब्युटी पार्लर",
+        phOwnerFullName: "तुमचे पूर्ण नाव",
+        phMobileNumber: "१० अंकी मोबाईल",
+        whatsappOptionalHint: "व्हॉट्सॲप नंबर (ऐच्छिक — संपर्क क्रमांक नसेल तर तोच वापरला जाईल)",
+        phWhatsAppNumber: "१० अंकी व्हॉट्सॲप नंबर",
+        noLogo: "लोगो नाही",
+        phAddress: "दुकान/इमारत, रस्ता",
+        phArea: "परिसर",
+        phCity: "शहर",
+        phPincode: "६ अंकी पिन",
+        latitudeOptional: "अक्षांश (ऐच्छिक)",
+        phLatitude: "उदा. 19.8762",
+        longitudeOptional: "रेखांश (ऐच्छिक)",
+        phLongitude: "उदा. 75.3433",
+        breakStartOptional: "ब्रेक सुरू (ऐच्छिक)",
+        breakEndOptional: "ब्रेक समाप्त (ऐच्छिक)",
+        createParlour: "पार्लर तयार करा",
+        createYourParlour: "तुमचे पार्लर तयार करा",
+        creatingLabel: "तयार करत आहे...",
+        optionalLabel: "ऐच्छिक",
         logoLabel: "पार्लरचा लोगो",
         uploadLogo: "लोगो निवडा",
         removeLogo: "काढा",
@@ -3744,6 +3786,27 @@
         parlourSettings: "मेरे पार्लर की सेटिंग्स",
         parlourName: "पार्लर का नाम",
         ownerName: "पार्लर मालिक का नाम",
+        onboardingIntro: "अपने पार्लर की जानकारी और समय भरें। नया पार्लर शुरू में ड्राफ्ट रहेगा (प्रकाशित होने तक केवल आपको दिखेगा)।",
+        phParlourName: "उदा. श्री ब्यूटी पार्लर",
+        phOwnerFullName: "आपका पूरा नाम",
+        phMobileNumber: "10 अंकों का मोबाइल",
+        whatsappOptionalHint: "व्हाट्सएप नंबर (वैकल्पिक — खाली छोड़ने पर संपर्क नंबर ही उपयोग होगा)",
+        phWhatsAppNumber: "10 अंकों का व्हाट्सएप नंबर",
+        noLogo: "लोगो नहीं",
+        phAddress: "दुकान/इमारत, सड़क",
+        phArea: "इलाका",
+        phCity: "शहर",
+        phPincode: "6 अंकों का पिन",
+        latitudeOptional: "अक्षांश (वैकल्पिक)",
+        phLatitude: "उदा. 19.8762",
+        longitudeOptional: "देशांतर (वैकल्पिक)",
+        phLongitude: "उदा. 75.3433",
+        breakStartOptional: "ब्रेक शुरू (वैकल्पिक)",
+        breakEndOptional: "ब्रेक समाप्त (वैकल्पिक)",
+        createParlour: "पार्लर बनाएं",
+        createYourParlour: "अपना पार्लर बनाएं",
+        creatingLabel: "बनाया जा रहा है...",
+        optionalLabel: "वैकल्पिक",
         logoLabel: "पार्लर लोगो",
         uploadLogo: "लोगो चुनें",
         removeLogo: "हटाएं",
@@ -7361,104 +7424,104 @@
         }
         this._onboardingModalOpen = true;
         const existingProf = SupabaseService.activeProfile || {};
-        const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+        const dayNames = this.t("dayNames");
         const body = `
-          <div class="small muted mb-2">Set up your parlour profile and hours. New parlours start as <strong>draft</strong> (private to you until published).</div>
+          <div class="small muted mb-2">${Utils.esc(this.t("onboardingIntro"))}</div>
           <div class="alert-box alert-danger" id="obErrBox" style="display:none;"></div>
           <div class="form-group">
-            <label class="form-label" for="obParlourName">Parlour Name *</label>
-            <input type="text" class="input" id="obParlourName" placeholder="e.g. Shree Beauty Parlour" />
+            <label class="form-label" for="obParlourName">${Utils.esc(this.t("parlourName"))} *</label>
+            <input type="text" class="input" id="obParlourName" placeholder="${Utils.esc(this.t("phParlourName"))}" />
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="obOwnerName">Owner Full Name *</label>
-              <input type="text" class="input" id="obOwnerName" value="${Utils.esc(existingProf.full_name || "")}" placeholder="Your full name" />
+              <label class="form-label" for="obOwnerName">${Utils.esc(this.t("ownerName"))} *</label>
+              <input type="text" class="input" id="obOwnerName" value="${Utils.esc(existingProf.full_name || "")}" placeholder="${Utils.esc(this.t("phOwnerFullName"))}" />
             </div>
             <div class="form-group">
-              <label class="form-label" for="obPhone">Contact Number *</label>
-              <input type="tel" class="input" id="obPhone" maxlength="10" inputmode="numeric" value="${Utils.esc(existingProf.phone || "")}" placeholder="10-digit mobile" />
+              <label class="form-label" for="obPhone">${Utils.esc(this.t("contactNumber"))} *</label>
+              <input type="tel" class="input" id="obPhone" maxlength="10" inputmode="numeric" value="${Utils.esc(existingProf.phone || "")}" placeholder="${Utils.esc(this.t("phMobileNumber"))}" />
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label" for="obWhatsapp">WhatsApp Number (optional — defaults to Contact Number)</label>
-            <input type="tel" class="input" id="obWhatsapp" maxlength="10" inputmode="numeric" placeholder="10-digit WhatsApp number" />
+            <label class="form-label" for="obWhatsapp">${Utils.esc(this.t("whatsappOptionalHint"))}</label>
+            <input type="tel" class="input" id="obWhatsapp" maxlength="10" inputmode="numeric" placeholder="${Utils.esc(this.t("phWhatsAppNumber"))}" />
           </div>
           <div class="form-group">
-            <label class="form-label" for="obLogoInput">Parlour Logo (optional)</label>
+            <label class="form-label" for="obLogoInput">${Utils.esc(this.t("logoLabel"))} (${Utils.esc(this.t("optionalLabel"))})</label>
             <div style="display:flex; align-items:center; gap:10px;">
-              <div id="obLogoPreview" style="width:48px;height:48px;border-radius:10px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--cream);font-size:11px;color:var(--muted);">No logo</div>
+              <div id="obLogoPreview" style="width:48px;height:48px;border-radius:10px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--cream);font-size:11px;color:var(--muted);">${Utils.esc(this.t("noLogo"))}</div>
               <input type="file" accept="image/*" id="obLogoInput" style="flex:1;font-size:12px;" />
-              <button type="button" class="btn btn-outline btn-sm" id="obLogoClearBtn" style="display:none;">Remove</button>
+              <button type="button" class="btn btn-outline btn-sm" id="obLogoClearBtn" style="display:none;">${Utils.esc(this.t("removeLogo"))}</button>
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label" for="obAddress">Address *</label>
-            <textarea class="textarea" id="obAddress" rows="2" placeholder="Shop/Building, Street"></textarea>
+            <label class="form-label" for="obAddress">${Utils.esc(this.t("address"))} *</label>
+            <textarea class="textarea" id="obAddress" rows="2" placeholder="${Utils.esc(this.t("phAddress"))}"></textarea>
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="obArea">Area</label>
-              <input type="text" class="input" id="obArea" placeholder="Locality / Area" />
+              <label class="form-label" for="obArea">${Utils.esc(this.t("locAreaLabel"))}</label>
+              <input type="text" class="input" id="obArea" placeholder="${Utils.esc(this.t("phArea"))}" />
             </div>
             <div class="form-group">
-              <label class="form-label" for="obCity">City *</label>
-              <input type="text" class="input" id="obCity" placeholder="City" />
+              <label class="form-label" for="obCity">${Utils.esc(this.t("locCityLabel"))} *</label>
+              <input type="text" class="input" id="obCity" placeholder="${Utils.esc(this.t("phCity"))}" />
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="obState">State</label>
+              <label class="form-label" for="obState">${Utils.esc(this.t("locStateLabel"))}</label>
               <input type="text" class="input" id="obState" value="Maharashtra" />
             </div>
             <div class="form-group">
-              <label class="form-label" for="obPincode">PIN Code</label>
-              <input type="tel" class="input" id="obPincode" maxlength="6" inputmode="numeric" placeholder="6-digit PIN" />
+              <label class="form-label" for="obPincode">${Utils.esc(this.t("locPincodeLabel"))}</label>
+              <input type="tel" class="input" id="obPincode" maxlength="6" inputmode="numeric" placeholder="${Utils.esc(this.t("phPincode"))}" />
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="obLat">Latitude (optional)</label>
-              <input type="number" step="any" class="input" id="obLat" placeholder="e.g. 19.8762" />
+              <label class="form-label" for="obLat">${Utils.esc(this.t("latitudeOptional"))}</label>
+              <input type="number" step="any" class="input" id="obLat" placeholder="${Utils.esc(this.t("phLatitude"))}" />
             </div>
             <div class="form-group">
-              <label class="form-label" for="obLng">Longitude (optional)</label>
-              <input type="number" step="any" class="input" id="obLng" placeholder="e.g. 75.3433" />
+              <label class="form-label" for="obLng">${Utils.esc(this.t("longitudeOptional"))}</label>
+              <input type="number" step="any" class="input" id="obLng" placeholder="${Utils.esc(this.t("phLongitude"))}" />
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="obOpen">Opening Time *</label>
+              <label class="form-label" for="obOpen">${Utils.esc(this.t("openingHours"))} *</label>
               <input type="time" class="input" id="obOpen" value="10:00" />
             </div>
             <div class="form-group">
-              <label class="form-label" for="obClose">Closing Time *</label>
+              <label class="form-label" for="obClose">${Utils.esc(this.t("closingHours"))} *</label>
               <input type="time" class="input" id="obClose" value="20:00" />
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="obBreakStart">Break Start (optional)</label>
+              <label class="form-label" for="obBreakStart">${Utils.esc(this.t("breakStartOptional"))}</label>
               <input type="time" class="input" id="obBreakStart" />
             </div>
             <div class="form-group">
-              <label class="form-label" for="obBreakEnd">Break End (optional)</label>
+              <label class="form-label" for="obBreakEnd">${Utils.esc(this.t("breakEndOptional"))}</label>
               <input type="time" class="input" id="obBreakEnd" />
             </div>
           </div>
           <div class="form-row" style="align-items:center;">
             <div class="form-group">
-              <label class="form-label" for="obDefaultDur">Default Slot Duration (mins)</label>
+              <label class="form-label" for="obDefaultDur">${Utils.esc(this.t("defaultDuration"))}</label>
               <input type="number" class="input" id="obDefaultDur" min="15" step="15" value="30" />
             </div>
             <div class="form-group" style="padding-top:18px;">
               <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;">
                 <input type="checkbox" id="obAutoGenSlots" checked />
-                <span>Auto-Generate Slots</span>
+                <span>${Utils.esc(this.t("autoGenerateSlots"))}</span>
               </label>
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label">Weekly Holidays (Closed Days)</label>
+            <label class="form-label">${Utils.esc(this.t("weeklyHolidays"))}</label>
             <div class="slots-wrap" id="obHolidayChips">
               ${dayNames.map((lbl, idx) => `<button type="button" class="slot-pill" data-ob-day="${idx}">${lbl}</button>`).join("")}
             </div>
@@ -7466,9 +7529,9 @@
         `;
         const footer = `
           <button type="button" class="btn btn-outline" style="flex:1;" id="obCancelBtn">${Utils.esc(this.t("close"))}</button>
-          <button type="button" class="btn btn-primary" style="flex:1.5;" id="obSubmitBtn">Create Parlour</button>
+          <button type="button" class="btn btn-primary" style="flex:1.5;" id="obSubmitBtn">${Utils.esc(this.t("createParlour"))}</button>
         `;
-        this.openModal("Create Your Parlour", body, footer);
+        this.openModal(this.t("createYourParlour"), body, footer);
 
         let obLogoDataUrl = "";
         const obLogoInput = document.getElementById("obLogoInput");
@@ -7596,7 +7659,7 @@
           this._onboardingSubmitting = true;
           submitBtn.disabled = true;
           const origLabel = submitBtn.textContent;
-          submitBtn.textContent = "Creating...";
+          submitBtn.textContent = this.t("creatingLabel");
           const errBox = document.getElementById("obErrBox");
           if (errBox) errBox.style.display = "none";
 
