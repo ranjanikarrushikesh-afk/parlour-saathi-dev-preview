@@ -5420,7 +5420,7 @@
 
       // Explicit Owner action only. Success requires Supabase to return the row as published.
       async publishParlour(parlourId,hasUnsaved=()=>false) {
-        if(this.activeMemberRole!=="owner")throw new Error("Only the parlour owner can publish.");
+        if(!["owner","org_admin"].includes(this.activeMemberRole))throw new Error("Only a branch owner or organization owner/admin can publish.");
         if(hasUnsaved())return {ok:false,status:"draft",missing:["Wait until all service changes are saved, then publish."]};
         const {data,error}=await this.withTimeout(this.client.rpc("publish_owner_parlour",{p_parlour_id:parlourId}),this.AUTH_TIMEOUT_MS,"publishOwnerParlour");
         if(error)throw new Error(`publish_owner_parlour: ${error.message}`);
