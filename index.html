@@ -6161,9 +6161,10 @@
           const iso = cursor.toISOString().slice(0, 10);
           const settings = settingsForDate.call(this, iso);
           if (!settings.isClosedDay) {
+            const slotStep = Math.max(5, Math.min(720, Number(settings.defaultDuration) || 30));
             const rawSlots = Array.isArray(settings.slots) && settings.slots.length
               ? settings.slots
-              : (settings.autoGenerateSlots === false ? [] : this.buildSlotsFromWindow(settings.openingHours, settings.closingHours, settings.breakStart, settings.breakEnd, 30));
+              : (settings.autoGenerateSlots === false ? [] : this.buildSlotsFromWindow(settings.openingHours, settings.closingHours, settings.breakStart, settings.breakEnd, slotStep));
             const slots = rawSlots.filter(slot => {
               const startM = AvailabilityService.parseTimeToMinutes(slot);
               const openM = AvailabilityService.parseTimeToMinutes(settings.openingHours);
@@ -6189,31 +6190,42 @@
       },
       getCustomerSettingsForDate(dateISO) {
         const hours = Array.isArray(this.customerCatalog?.businessHours) ? this.customerCatalog.businessHours : [];
+        const parlour = this.customerCatalog?.parlour || {};
+        const defaultDuration = Math.max(5, Math.min(720, Number(parlour.default_duration) || 30));
+        const autoGenerateSlots = parlour.auto_generate_slots !== false;
+        const configuredSlots = Array.isArray(parlour.slots) ? parlour.slots : [];
+        const buildConfiguredSlots = (opening, closing, breakStart, breakEnd) => (
+          configuredSlots.length
+            ? configuredSlots
+            : (autoGenerateSlots ? this.buildSlotsFromWindow(opening, closing, breakStart, breakEnd, defaultDuration) : [])
+        );
         if (!hours.length) {
           return {
-            openingHours: "09:00",
-            closingHours: "21:00",
+            openingHours: "00:00",
+            closingHours: "00:00",
             breakStart: "",
             breakEnd: "",
-            defaultDuration: 30,
-            slots: this.buildSlotsFromWindow("09:00", "21:00", "", "", 30),
-            isClosedDay: false
+            defaultDuration,
+            autoGenerateSlots,
+            slots: [],
+            isClosedDay: true
           };
         }
         let dow = null;
-        if (dateISO && /^\d{4}-\d{2}-\d{2}$/.test(String(dateISO))) {
+        if (dateISO && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(dateISO))) {
           const [year, month, day] = String(dateISO).split("-").map(Number);
           const dt = new Date(Date.UTC(year, month - 1, day));
           if (Number.isFinite(dt.getTime()) && dt.toISOString().slice(0, 10) === dateISO) dow = dt.getUTCDay();
         }
-        const dayRow = (dow !== null ? hours.find(h => Number(h.day_of_week) === dow) : null) || hours[0];
+        const dayRow = dow !== null ? hours.find(h => Number(h.day_of_week) === dow) : null;
         if (!dayRow || dayRow.is_open === false) {
           return {
             openingHours: "00:00",
             closingHours: "00:00",
             breakStart: "",
             breakEnd: "",
-            defaultDuration: 30,
+            defaultDuration,
+            autoGenerateSlots,
             slots: [],
             isClosedDay: true
           };
@@ -6227,8 +6239,9 @@
           closingHours: closeHHMM,
           breakStart: breakStartHHMM,
           breakEnd: breakEndHHMM,
-          defaultDuration: 30,
-          slots: this.buildSlotsFromWindow(openHHMM, closeHHMM, breakStartHHMM, breakEndHHMM, 30),
+          defaultDuration,
+          autoGenerateSlots,
+          slots: buildConfiguredSlots(openHHMM, closeHHMM, breakStartHHMM, breakEndHHMM),
           isClosedDay: false
         };
       },
@@ -6952,7 +6965,7 @@
             isClosedDay: false,
             slots: configuredSlots.length > 0
               ? configuredSlots
-              : (base.autoGenerateSlots === false ? [] : this.buildSlotsFromWindow(dOpen, dClose, dBreakS, dBreakE, 30))
+              : (base.autoGenerateSlots === false ? [] : this.buildSlotsFromWindow(dOpen, dClose, dBreakS, dBreakE, Math.max(5, Math.min(720, Number(base.defaultDuration) || 30))))
           };
         }
 
@@ -6977,7 +6990,7 @@
           isClosedDay: false,
           slots: configuredSlots.length > 0
             ? configuredSlots
-            : (base.autoGenerateSlots === false ? [] : this.buildSlotsFromWindow(openHHMM, closeHHMM, breakStartHHMM, breakEndHHMM, 30))
+            : (base.autoGenerateSlots === false ? [] : this.buildSlotsFromWindow(openHHMM, closeHHMM, breakStartHHMM, breakEndHHMM, Math.max(5, Math.min(720, Number(base.defaultDuration) || 30))))
         };
       },
 
@@ -10285,7 +10298,10 @@
 
           const rawSlots = Array.isArray(settingsForDate.slots) && settingsForDate.slots.length
             ? settingsForDate.slots
-            : this.buildSlotsFromWindow(settingsForDate.openingHours, settingsForDate.closingHours, settingsForDate.breakStart, settingsForDate.breakEnd, 30);
+            : (settingsForDate.autoGenerateSlots === false ? [] : this.buildSlotsFromWindow(
+              settingsForDate.openingHours, settingsForDate.closingHours, settingsForDate.breakStart, settingsForDate.breakEnd,
+              Math.max(5, Math.min(720, Number(settingsForDate.defaultDuration) || 30))
+            ));
 
           const evaluated = rawSlots.map(slot => {
             const dtCheck = validateCustomerDateTime(dateVal, slot);
