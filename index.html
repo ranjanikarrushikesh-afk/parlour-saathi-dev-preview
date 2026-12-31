@@ -5252,7 +5252,21 @@
           }
         }
         if(String(payload.logo||"").startsWith("data:")&&wants("logo_url")){
-          fail("logo_url","Logo",new Error("Logo upload is not enabled yet in Dev. Storage bucket and branch-scoped upload policies must be completed before saving a logo."));
+          try{
+            const remote=await this.pullOwnerData(parlourId);
+            const oldLogo=String(remote?.parlour?.logo_url||"");
+            const cached=this._onboardingLogoUpload;
+            let url=cached&&cached.parlourId===parlourId&&cached.data===payload.logo?cached.url:"";
+            if(!url){
+              const uploaded=await this.withTimeout(this.uploadParlourLogo(parlourId,this.dataUrlToBlob(payload.logo)),this.AUTH_TIMEOUT_MS,"uploadOnboardingLogo");
+              url=uploaded.publicUrl;
+              this._onboardingLogoUpload={parlourId,data:payload.logo,url};
+            }
+            await this.setParlourLogoUrl(parlourId,url);
+            logoUrl=url;
+            this._onboardingLogoUpload=null;
+            if(oldLogo&&oldLogo!==url)this.removeParlourLogo(parlourId,oldLogo).catch(()=>{});
+          }catch(err){fail("logo_url","Logo",err);}
         }
         return {failures,notStored,logoUrl};
       },
@@ -5362,7 +5376,7 @@
         const map={parlourName:"parlourName",ownerName:"ownerName",contactNumber:"contactNumber",whatsappNumber:"whatsappNumber",address:"address",area:"area",city:"city",state:"state",pincode:"pincode",latitude:"latitude",longitude:"longitude",defaultDuration:"defaultDuration",autoGenerateSlots:"autoGenerateSlots",slots:"slots"};
         Object.entries(map).forEach(([key,field])=>{if(dirtySet.has(key))payload[field]=settings?.[key]??null;});
         let logoPending=false;
-        if(dirtySet.has("logo")){const logo=String(settings?.logo||"").trim();if(logo.startsWith("data:"))logoPending=true;else payload.logoUrl=logo||null;if(!dirty.includes("logoUrl"))dirty.push("logoUrl");}
+        if(dirtySet.has("logo")){const logo=String(settings?.logo||"").trim();if(logo.startsWith("data:"))logoPending=true;else{payload.logoUrl=logo||null;if(!dirty.includes("logoUrl"))dirty.push("logoUrl");}}
         const pushHours=["openingHours","closingHours","breakStart","breakEnd"].some(k=>dirtySet.has(k)), pushHolidays=dirtySet.has("weeklyHolidays");
         let hoursPayload=null;
         if(pushHours||pushHolidays){
