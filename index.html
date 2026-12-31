@@ -6223,7 +6223,7 @@
           };
         }
         let dow = null;
-        if (dateISO && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(dateISO))) {
+        if (dateISO && /^\d{4}-\d{2}-\d{2}$/.test(String(dateISO))) {
           const [year, month, day] = String(dateISO).split("-").map(Number);
           const dt = new Date(Date.UTC(year, month - 1, day));
           if (Number.isFinite(dt.getTime()) && dt.toISOString().slice(0, 10) === dateISO) dow = dt.getUTCDay();
