@@ -2923,6 +2923,8 @@
         custProfileTitle: "My Profile",
         custViewDetails: "View Services",
         custBookNow: "Book Now",
+        custCallParlour: "Call Parlour",
+        custGetDirections: "Get Directions",
         custNoParloursTitle: "No published parlours available yet",
         custNoParloursDesc: "Only published parlours appear for customer booking. Please check back soon or tap Refresh.",
         custNoBookingsTitle: "No bookings yet",
@@ -3309,6 +3311,8 @@
         custProfileTitle: "माझे प्रोफाइल",
         custViewDetails: "सेवा पहा",
         custBookNow: "बुक करा",
+        custCallParlour: "पार्लरला कॉल करा",
+        custGetDirections: "मार्गदर्शन मिळवा",
         custNoParloursTitle: "अजून कोणतेही प्रकाशित पार्लर उपलब्ध नाही",
         custNoParloursDesc: "फक्त प्रकाशित पार्लरच ग्राहक बुकिंगसाठी दिसतात. कृपया थोड्या वेळाने पुन्हा तपासा.",
         custNoBookingsTitle: "अजून कोणतीही बुकिंग नाही",
@@ -3695,6 +3699,8 @@
         custProfileTitle: "मेरी प्रोफ़ाइल",
         custViewDetails: "सेवाएं देखें",
         custBookNow: "बुक करें",
+        custCallParlour: "पार्लर को कॉल करें",
+        custGetDirections: "रास्ता देखें",
         custNoParloursTitle: "अभी कोई प्रकाशित पार्लर उपलब्ध नहीं है",
         custNoParloursDesc: "ग्राहक बुकिंग के लिए केवल प्रकाशित पार्लर ही दिखते हैं। कृपया बाद में पुनः प्रयास करें।",
         custNoBookingsTitle: "अभी कोई बुकिंग नहीं है",
@@ -8818,9 +8824,11 @@
                 <div style="display:flex;align-items:center;flex-wrap:wrap;gap:2px;">${distPill}${ratingPill}</div>
               </div>
             </div>
-            <div class="parlour-market-actions">
-              <button type="button" class="btn btn-outline btn-sm" style="flex:1;" data-cust-view-parlour="${Utils.esc(p.id)}">${Utils.esc(this.t("custViewDetails"))}</button>
-              <button type="button" class="btn btn-primary btn-sm" style="flex:1;" data-cust-book-parlour="${Utils.esc(p.id)}">${Utils.esc(this.t("custBookNow"))}</button>
+            <div class="parlour-market-actions" style="flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" style="flex:1 1 calc(50% - 4px);" data-cust-view-parlour="${Utils.esc(p.id)}">${Utils.esc(this.t("custViewDetails"))}</button>
+              <button type="button" class="btn btn-primary btn-sm" style="flex:1 1 calc(50% - 4px);" data-cust-book-parlour="${Utils.esc(p.id)}">${Utils.esc(this.t("custBookNow"))}</button>
+              ${p.phone ? `<a class="btn btn-outline btn-sm" style="flex:1 1 calc(50% - 4px);text-align:center;text-decoration:none;" href="tel:${Utils.esc(String(p.phone).replace(/[^+0-9]/g, ""))}">${Utils.esc(this.t("custCallParlour"))}</a>` : ""}
+              ${(Number.isFinite(Number(p.latitude)) && Number.isFinite(Number(p.longitude)) && p.latitude !== null && p.longitude !== null) || addrLine || areaCity ? `<a class="btn btn-outline btn-sm" style="flex:1 1 calc(50% - 4px);text-align:center;text-decoration:none;" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(Number.isFinite(Number(p.latitude)) && Number.isFinite(Number(p.longitude)) && p.latitude !== null && p.longitude !== null ? `${p.latitude},${p.longitude}` : [addrLine, areaCity, p.city, p.state, p.pincode].filter(Boolean).join(", "))}" target="_blank" rel="noopener noreferrer">${Utils.esc(this.t("custGetDirections"))}</a>` : ""}
             </div>
           </div>
         `;
@@ -8899,6 +8907,10 @@
             <div style="font-size:17px;font-weight:700;">${Utils.esc(p.name || "Parlour")}</div>
             ${p.address ? `<div class="small muted mt-1">${Utils.esc(p.address)}</div>` : ""}
             ${fullLoc ? `<div class="small fw-600 mt-1" style="color:var(--primary-dark);">${Utils.esc(fullLoc)}</div>` : ""}
+            <div class="parlour-market-actions mt-2" style="flex-wrap:wrap;">
+              ${p.phone ? `<a class="btn btn-outline btn-sm" style="flex:1;text-align:center;text-decoration:none;" href="tel:${Utils.esc(String(p.phone).replace(/[^+0-9]/g, ""))}">${Utils.esc(this.t("custCallParlour"))}</a>` : ""}
+              ${(Number.isFinite(Number(p.latitude)) && Number.isFinite(Number(p.longitude)) && p.latitude !== null && p.longitude !== null) || p.address || fullLoc ? `<a class="btn btn-outline btn-sm" style="flex:1;text-align:center;text-decoration:none;" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(Number.isFinite(Number(p.latitude)) && Number.isFinite(Number(p.longitude)) && p.latitude !== null && p.longitude !== null ? `${p.latitude},${p.longitude}` : [p.address, fullLoc].filter(Boolean).join(", "))}" target="_blank" rel="noopener noreferrer">${Utils.esc(this.t("custGetDirections"))}</a>` : ""}
+            </div>
           </div>
           <div class="fw-700 small mb-2">${Utils.esc(this.t("servicesPricing"))} (${svcs.length})</div>
           ${svcs.length ? svcs.map(s => `
