@@ -4588,7 +4588,8 @@
               url: DEFAULT_SUPABASE_URL,
               publishableKey: DEFAULT_SUPABASE_PUBLISHABLE_KEY,
               role: "owner",
-              customerParlourId: ""
+              customerParlourId: "",
+              ownerParlourId: ""
             };
           }
           const parsed = JSON.parse(raw);
@@ -4600,14 +4601,16 @@
             url: DEV_ONLY_SUPABASE_URL,
             publishableKey: storedUrl === DEV_ONLY_SUPABASE_URL ? storedKey : "",
             role: parsed?.role === "customer" ? "customer" : "owner",
-            customerParlourId: String(parsed?.customerParlourId || "").trim()
+            customerParlourId: String(parsed?.customerParlourId || "").trim(),
+            ownerParlourId: String(parsed?.ownerParlourId || "").trim()
           };
         } catch {
           return {
             url: DEFAULT_SUPABASE_URL,
             publishableKey: DEFAULT_SUPABASE_PUBLISHABLE_KEY,
             role: "owner",
-            customerParlourId: ""
+            customerParlourId: "",
+            ownerParlourId: ""
           };
         }
       },
@@ -4618,7 +4621,8 @@
             url: String(cfg.url || "").trim(),
             publishableKey: String(cfg.publishableKey || "").trim(),
             role: cfg.role === "customer" ? "customer" : "owner",
-            customerParlourId: String(cfg.customerParlourId || "").trim()
+            customerParlourId: String(cfg.customerParlourId || "").trim(),
+            ownerParlourId: String(cfg.ownerParlourId || "").trim()
           }));
         } catch {}
       },
@@ -5218,9 +5222,13 @@
               this.activeMemberRole = null;
               return this.ownerContext;
             }
-            const selectedBranch = branches.find(b => b.parlour_id === this.activeParlourId) || branches[0];
+            const savedBranchId = String(this.loadConfig().ownerParlourId || "").trim();
+            const selectedBranch = branches.find(b => b.parlour_id === this.activeParlourId)
+              || branches.find(b => b.parlour_id === savedBranchId)
+              || branches[0];
             this.activeParlourId = selectedBranch.parlour_id;
             this.activeMemberRole = selectedBranch.role;
+            this.saveConfig({ ...this.loadConfig(), ownerParlourId: selectedBranch.parlour_id });
             return this.ownerContext;
           } catch (err) {
             lastErr = err;
@@ -8582,6 +8590,7 @@
           if (!branch || branch.parlour_id === SupabaseService.activeParlourId) return;
           SupabaseService.activeParlourId = branch.parlour_id;
           SupabaseService.activeMemberRole = branch.role;
+          SupabaseService.saveConfig({ ...SupabaseService.loadConfig(), ownerParlourId: branch.parlour_id });
           this.ensureOwnerStateScopedToParlour(branch.parlour_id);
           SupabaseService.setActiveMode("owner");
           this.renderHeader();
