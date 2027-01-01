@@ -2429,6 +2429,7 @@
             <h2 class="auth-welcome-title" id="authWelcomeTitle">Welcome back</h2>
             <p class="auth-welcome-sub" id="authWelcomeSubtitle">Sign in to manage your parlour or book appointments.</p>
 
+            <div id="authSignInFormContent">
             <div class="form-group">
               <label class="form-label" id="authRoleLabel">Account type</label>
               <div class="segmented" style="grid-template-columns:1fr 1fr; margin-bottom:0;">
@@ -2458,6 +2459,7 @@
 
             <button type="button" class="btn btn-primary btn-full mt-2" id="authSubmitBtn">Sign In</button>
             <div class="small muted mt-2" id="authHintText" style="text-align:center;"></div>
+            </div>
           </div>
 
           <button type="button" class="auth-cloud-toggle" id="authCloudToggleBtn" aria-expanded="false">
@@ -7679,26 +7681,9 @@
       showCustomerRegistrationPrompt() {
         this.renderAuthScreen();
 
-        // An authenticated account without Owner/Customer capability gets one focused
-        // session screen, not a second login form or duplicate registration CTA.
-        const authCard = document.querySelector("#view-auth .auth-card");
-        if (authCard) authCard.style.display = "none";
-        const cloudToggle = document.getElementById("authCloudToggleBtn");
-        const cloudPanel = document.getElementById("authCloudPanel");
-        if (cloudToggle) cloudToggle.style.display = "none";
-        if (cloudPanel) cloudPanel.style.display = "none";
-
+        // The auth renderer owns the complete no-capability presentation so every
+        // re-render (including language changes) restores the same stable layout.
         this.setAuthAlert(false, "");
-        document.getElementById("authCreateCustomerAccountBtn")?.remove();
-
-        const badge = document.getElementById("authContinueRoleBadge");
-        if (badge) badge.style.display = "none";
-
-        const registrationMessage = document.getElementById("authCustomerRegistrationMessage");
-        if (registrationMessage) {
-          registrationMessage.textContent = this.t("noCustomerAccountRegistered");
-          registrationMessage.style.display = "block";
-        }
 
         // Remove any stale success toast left by the previous signed-in account.
         const toastEl = document.getElementById("toast");
@@ -8465,15 +8450,19 @@
         const activeSession = Boolean(SupabaseService.session?.user?.id);
         const activeCaps = SupabaseService.capabilities || {};
         const needsCustomerRegistration = activeSession && !activeCaps.hasOwner && !activeCaps.hasCustomer;
-        if (needsCustomerRegistration) {
-          const focusedHideIds = ["authCloudToggleBtn", "authCloudPanel", "authDiagExportBtn"];
-          const focusedAuthCard = document.querySelector("#view-auth .auth-card");
-          if (focusedAuthCard) focusedAuthCard.style.setProperty("display", "none", "important");
-          focusedHideIds.forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.style.setProperty("display", "none", "important");
-          });
+        const signInFormContent = document.getElementById("authSignInFormContent");
+        if (signInFormContent) signInFormContent.style.display = needsCustomerRegistration ? "none" : "";
+        const registrationMessage = document.getElementById("authCustomerRegistrationMessage");
+        if (registrationMessage) {
+          registrationMessage.textContent = this.t("noCustomerAccountRegistered");
+          registrationMessage.style.display = needsCustomerRegistration ? "block" : "none";
         }
+        const roleBadge = document.getElementById("authContinueRoleBadge");
+        if (roleBadge) roleBadge.style.display = needsCustomerRegistration ? "none" : "";
+        ["authCloudToggleBtn", "authCloudPanel", "authDiagExportBtn"].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.style.display = needsCustomerRegistration ? "none" : "";
+        });
       },
 
       bindAuthScreenEvents() {
