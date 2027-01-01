@@ -7546,8 +7546,12 @@
         if (emailEl && !document.getElementById("authCustomerRegistrationMessage")) {
           const message = document.createElement("p");
           message.id = "authCustomerRegistrationMessage";
-          message.className = "small muted";
-          message.style.margin = "10px 0 4px";
+          message.className = "small muted auth-customer-registration-message";
+          message.style.cssText = "display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:10px 0 4px;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.5;";
+          emailEl.style.width = "100%";
+          emailEl.style.maxWidth = "100%";
+          emailEl.style.minWidth = "0";
+          emailEl.style.overflowWrap = "anywhere";
           message.textContent = this.t("noCustomerAccountRegistered");
           emailEl.insertAdjacentElement("afterend", message);
         }
