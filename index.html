@@ -1608,7 +1608,69 @@
     .auth-screen {
       width: 100%;
       max-width: 420px;
+      min-width: 0;
       margin: 0 auto;
+    }
+
+    .auth-welcome-intro {
+      width: 100%;
+      min-width: 0;
+      margin: 0 0 14px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: linear-gradient(145deg, #FFFFFF 0%, #FFFAF6 100%);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .auth-intro-title {
+      margin: 0 0 5px;
+      color: var(--text);
+      font-size: 16px;
+      line-height: 1.3;
+      font-weight: 750;
+    }
+
+    .auth-intro-subtitle {
+      margin: 0 0 13px;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+
+    .auth-audience-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .auth-audience-card {
+      min-width: 0;
+      padding: 11px;
+      border: 1px solid var(--primary-border);
+      border-radius: 13px;
+      background: var(--primary-soft);
+    }
+
+    .auth-audience-title {
+      margin: 0 0 4px;
+      color: var(--primary-dark);
+      font-size: 12.5px;
+      line-height: 1.3;
+      font-weight: 750;
+    }
+
+    .auth-audience-desc {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 350px) {
+      .auth-audience-grid { grid-template-columns: 1fr; }
     }
 
     .auth-topbar {
@@ -1705,11 +1767,18 @@
     }
 
     .auth-continue-card {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      overflow: hidden;
+      overflow-wrap: anywhere;
       background: linear-gradient(135deg, #FFFAF6 0%, #F7E8ED 100%);
       border: 1.5px solid var(--primary-border);
       border-radius: var(--radius-lg);
       padding: 16px;
-      margin-bottom: 12px;
+      margin: 0 0 12px;
       box-shadow: var(--shadow-sm);
     }
 
@@ -1722,11 +1791,29 @@
     }
 
     .auth-continue-email {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       font-size: 13.5px;
       font-weight: 700;
       color: var(--text);
+      overflow-wrap: anywhere;
       word-break: break-word;
       margin-bottom: 12px;
+    }
+
+    .auth-customer-registration-message {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      line-height: 1.5;
     }
 
     .parlour-market-card {
@@ -2282,6 +2369,21 @@
             <h1 class="auth-brand-title">Parlour Saathi</h1>
             <div class="auth-brand-sub" id="authBrandTagline">Your Parlour's Smart Partner!</div>
           </div>
+
+          <section class="auth-welcome-intro" id="authWelcomeIntro" aria-label="Welcome to Parlour Saathi">
+            <h2 class="auth-intro-title" id="authIntroTitle">One simple place for parlour management and bookings</h2>
+            <p class="auth-intro-subtitle" id="authIntroSubtitle">Run your parlour smoothly—or discover a parlour and book your next visit.</p>
+            <div class="auth-audience-grid">
+              <article class="auth-audience-card">
+                <h3 class="auth-audience-title" id="authOwnerPathTitle">For Parlour Owners</h3>
+                <p class="auth-audience-desc" id="authOwnerPathDesc">Manage appointments, services, customers and daily work in one place.</p>
+              </article>
+              <article class="auth-audience-card">
+                <h3 class="auth-audience-title" id="authCustomerPathTitle">For Customers</h3>
+                <p class="auth-audience-desc" id="authCustomerPathDesc">Discover beauty parlours, explore services and book appointments.</p>
+              </article>
+            </div>
+          </section>
 
           <div class="auth-continue-card" id="authContinueCard" style="display:none;">
             <div class="auth-continue-head">
@@ -2873,6 +2975,13 @@
         authCheckingDesc: "Please wait a moment while we prepare Parlour Saathi.",
         authWelcomeTitle: "Welcome back",
         authWelcomeSubtitle: "Sign in to manage your parlour or book appointments.",
+        authIntroTitle: "One simple place for parlour management and bookings",
+        authIntroSubtitle: "Run your parlour smoothly—or discover a parlour and book your next visit.",
+        authOwnerPathTitle: "For Parlour Owners",
+        authOwnerPathDesc: "Manage appointments, services, customers and daily work in one place.",
+        authCustomerPathTitle: "For Customers",
+        authCustomerPathDesc: "Discover beauty parlours, explore services and book appointments.",
+        createMyParlourBtn: "Create My Parlour",
         authWelcomeSignUpTitle: "Create your account",
         authWelcomeSignUpSubtitle: "Join Parlour Saathi as a parlour owner or customer.",
         authRoleLabel: "Account type",
@@ -3305,6 +3414,13 @@
         authCheckingDesc: "Parlour Saathi तयार होईपर्यंत कृपया थोडा वेळ थांबा.",
         authWelcomeTitle: "स्वागत आहे",
         authWelcomeSubtitle: "पार्लर व्यवस्थापनासाठी किंवा बुकिंगसाठी लॉगिन करा.",
+        authIntroTitle: "पार्लर व्यवस्थापन आणि बुकिंगसाठी एकच सोपी जागा",
+        authIntroSubtitle: "तुमचे पार्लर सहज सांभाळा किंवा जवळचे पार्लर शोधून अपॉइंटमेंट बुक करा.",
+        authOwnerPathTitle: "पार्लर मालकांसाठी",
+        authOwnerPathDesc: "अपॉइंटमेंट्स, सेवा, ग्राहक आणि रोजचे काम एकाच ठिकाणी सांभाळा.",
+        authCustomerPathTitle: "ग्राहकांसाठी",
+        authCustomerPathDesc: "ब्युटी पार्लर शोधा, सेवा पाहा आणि अपॉइंटमेंट बुक करा.",
+        createMyParlourBtn: "माझे पार्लर तयार करा",
         authWelcomeSignUpTitle: "नवीन खाते तयार करा",
         authWelcomeSignUpSubtitle: "मालकिण किंवा ग्राहक म्हणून Parlour Saathi मध्ये सहभागी व्हा.",
         authRoleLabel: "पुढे जा",
@@ -3737,6 +3853,13 @@
         authCheckingDesc: "Parlour Saathi तैयार होने तक कृपया प्रतीक्षा करें।",
         authWelcomeTitle: "स्वागत है",
         authWelcomeSubtitle: "पार्लर प्रबंधित करने या बुकिंग के लिए लॉगिन करें।",
+        authIntroTitle: "पार्लर प्रबंधन और बुकिंग के लिए एक आसान जगह",
+        authIntroSubtitle: "अपना पार्लर आसानी से संभालें या पास का पार्लर खोजकर अपॉइंटमेंट बुक करें।",
+        authOwnerPathTitle: "पार्लर मालिकों के लिए",
+        authOwnerPathDesc: "अपॉइंटमेंट, सेवाएं, ग्राहक और रोज़ का काम एक ही जगह संभालें।",
+        authCustomerPathTitle: "ग्राहकों के लिए",
+        authCustomerPathDesc: "ब्यूटी पार्लर खोजें, सेवाएं देखें और अपॉइंटमेंट बुक करें.",
+        createMyParlourBtn: "मेरा पार्लर बनाएं",
         authWelcomeSignUpTitle: "नया खाता बनाएं",
         authWelcomeSignUpSubtitle: "मालकिन या ग्राहक के रूप में Parlour Saathi से जुड़ें।",
         authRoleLabel: "आगे बढ़ें",
@@ -8187,6 +8310,12 @@
         elText("authCheckingDesc", "authCheckingDesc");
         elText("authWelcomeTitle", isSignUp ? "authWelcomeSignUpTitle" : "authWelcomeTitle");
         elText("authWelcomeSubtitle", isSignUp ? "authWelcomeSignUpSubtitle" : "authWelcomeSubtitle");
+        elText("authIntroTitle", "authIntroTitle");
+        elText("authIntroSubtitle", "authIntroSubtitle");
+        elText("authOwnerPathTitle", "authOwnerPathTitle");
+        elText("authOwnerPathDesc", "authOwnerPathDesc");
+        elText("authCustomerPathTitle", "authCustomerPathTitle");
+        elText("authCustomerPathDesc", "authCustomerPathDesc");
         elText("authRoleLabel", "authRoleLabel");
         elText("authRoleOwnerBtn", "supaRoleOwner");
         elText("authRoleCustomerBtn", "supaRoleCustomer");
@@ -8270,6 +8399,7 @@
                 btns.push(`<button type="button" class="btn btn-primary btn-full" id="authContinueCustomerBtn">${Utils.esc(this.t("continueAsCustomer"))}</button>`);
               } else {
                 btns.push(`<button type="button" class="btn btn-primary btn-full" id="authSetupCustomerBtn">${Utils.esc(this.t("createCustomerAccountBtn"))}</button>`);
+                btns.push(`<button type="button" class="btn btn-secondary btn-full" id="authSetupParlourBtn">${Utils.esc(this.t("createMyParlourBtn"))}</button>`);
               }
               actionsEl.innerHTML = btns.join("");
               const oBtn = document.getElementById("authContinueOwnerBtn") || document.getElementById("authSwitchOwnerBtn");
@@ -8278,6 +8408,8 @@
               if (cBtn) cBtn.addEventListener("click", () => this.enterAuthorizedMode("customer"));
               const sBtn = document.getElementById("authSetupCustomerBtn");
               if (sBtn) sBtn.addEventListener("click", () => this.openCompleteCustomerProfileModal(true));
+              const pBtn = document.getElementById("authSetupParlourBtn");
+              if (pBtn) pBtn.addEventListener("click", () => this.openOwnerOnboardingModal());
             }
           } else {
             continueCard.style.display = "none";
