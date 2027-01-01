@@ -523,6 +523,7 @@
     .badge-completed { background: var(--success-bg); color: var(--success); }
     .badge-enquiry { background: var(--warning-bg); color: var(--warning); }
     .badge-cancelled { background: var(--danger-bg); color: var(--danger); }
+    .badge-expired { background: var(--surface-2, #F1F1F1); color: var(--text-muted, #666666); }
     .badge-soft { background: var(--primary-soft); color: var(--primary-dark); }
 
     /* Buttons */
@@ -2653,6 +2654,8 @@
         filterCompleted: "Completed",
         filterEnquiry: "Enquiries",
         filterCancelled: "Cancelled",
+        filterExpired: "Expired",
+        statusExpired: "Expired",
         statusConfirmed: "Confirmed",
         statusCompleted: "Completed",
         statusEnquiry: "Enquiry",
@@ -3081,6 +3084,8 @@
         filterCompleted: "पूर्ण",
         filterEnquiry: "चौकशी",
         filterCancelled: "रद्द",
+        filterExpired: "मुदत संपली",
+        statusExpired: "मुदत संपली",
         statusConfirmed: "निश्चित",
         statusCompleted: "पूर्ण",
         statusEnquiry: "चौकशी",
@@ -3509,6 +3514,8 @@
         filterCompleted: "पूर्ण",
         filterEnquiry: "पूछताछ",
         filterCancelled: "रद्द",
+        filterExpired: "समय सीमा समाप्त",
+        statusExpired: "समय सीमा समाप्त",
         statusConfirmed: "पुष्ट",
         statusCompleted: "पूर्ण",
         statusEnquiry: "पूछताछ",
@@ -6570,6 +6577,8 @@
           this._deferredInstallPrompt = e;
           if (this.activeParlourSub === "settings") this.renderSettingsSection();
         });
+        // Dev Preview: service worker disabled to avoid stale cached UI during verification.
+
         this.mountStaticIcons();
         this.bindGlobalEvents();
         this.bindAuthScreenEvents();
@@ -9446,7 +9455,8 @@
           { id: "all", label: this.t("filterAll") },
           { id: "upcoming", label: this.t("filterUpcoming") },
           { id: "completed", label: this.t("filterCompleted") },
-          { id: "cancelled", label: this.t("filterCancelled") }
+          { id: "cancelled", label: this.t("filterCancelled") },
+          { id: "expired", label: this.t("filterExpired") }
         ];
         tabsEl.innerHTML = filters.map(f => `
           <button type="button" class="chip ${this.custBookingFilter === f.id ? "active" : ""}" data-cfilter="${f.id}">${Utils.esc(f.label)}</button>
@@ -9463,6 +9473,7 @@
           if (this.custBookingFilter === "upcoming") return a.date >= today && (a.status === "pending" || a.status === "confirmed");
           if (this.custBookingFilter === "completed") return a.status === "completed";
           if (this.custBookingFilter === "cancelled") return a.status === "cancelled";
+          if (this.custBookingFilter === "expired") return a.status === "expired";
           return true;
         });
 
@@ -9754,6 +9765,7 @@
           { id: "enquiry", label: this.t("statusPending") },
           { id: "completed", label: this.t("filterCompleted") },
           { id: "cancelled", label: this.t("filterCancelled") },
+          { id: "expired", label: this.t("filterExpired") },
           { id: "all", label: this.t("filterAll") }
         ];
         const tabsEl = document.getElementById("bookingFilterTabs");
@@ -9779,6 +9791,7 @@
           if (this.bookingFilter === "enquiry" && !(a.status === "enquiry" || a.status === "pending")) return false;
           if (this.bookingFilter === "completed" && a.status !== "completed") return false;
           if (this.bookingFilter === "cancelled" && a.status !== "cancelled") return false;
+          if (this.bookingFilter === "expired" && a.status !== "expired") return false;
 
           if (q) {
             const allSvcNames = this.normalizeAppointmentServices(a).map(s => s.name).join(" ");
@@ -9789,7 +9802,7 @@
         });
 
         list.sort((a, b) => {
-          if (this.bookingFilter === "completed" || this.bookingFilter === "cancelled") {
+          if (this.bookingFilter === "completed" || this.bookingFilter === "cancelled" || this.bookingFilter === "expired") {
             return b.date.localeCompare(a.date) || Utils.toMinutes(b.time) - Utils.toMinutes(a.time);
           }
           return a.date.localeCompare(b.date) || Utils.toMinutes(a.time) - Utils.toMinutes(b.time);
@@ -9823,7 +9836,8 @@
           completed: { cls: "badge-completed", label: this.t("statusCompleted") },
           enquiry: { cls: "badge-enquiry", label: this.t("statusPending") },
           pending: { cls: "badge-enquiry", label: this.t("statusPending") },
-          cancelled: { cls: "badge-cancelled", label: this.t("statusCancelled") }
+          cancelled: { cls: "badge-cancelled", label: this.t("statusCancelled") },
+          expired: { cls: "badge-expired", label: this.t("statusExpired") }
         };
         const info = map[status] || map.confirmed;
         return `<span class="badge ${info.cls}">${Utils.esc(info.label)}</span>`;
