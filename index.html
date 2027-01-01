@@ -1783,11 +1783,39 @@
     }
 
     .auth-continue-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      display: block;
+      width: 100%;
+      min-width: 0;
       margin-bottom: 8px;
+    }
+
+    #authContinueLabel {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      white-space: normal !important;
+      overflow-wrap: anywhere !important;
+      word-break: normal !important;
+      line-height: 1.4;
+    }
+
+    #authContinueActions {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      width: 100%;
+      min-width: 0;
+      gap: 8px;
+    }
+
+    #authContinueActions .btn,
+    #authContinueSignOutBtn {
+      display: flex;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      white-space: normal;
     }
 
     .auth-continue-email {
@@ -7669,8 +7697,9 @@
         if (emailEl && !document.getElementById("authCustomerRegistrationMessage")) {
           const message = document.createElement("p");
           message.id = "authCustomerRegistrationMessage";
-          message.className = "small muted auth-customer-registration-message";
-          message.style.cssText = "display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:10px 0 4px;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.5;";
+          message.className = "muted auth-customer-registration-message";
+          message.style.cssText = "display:block!important;flex:none;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:10px 0 4px;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;line-height:1.5;";
+          emailEl.style.display = "block";
           emailEl.style.width = "100%";
           emailEl.style.maxWidth = "100%";
           emailEl.style.minWidth = "0";
