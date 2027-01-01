@@ -5343,7 +5343,7 @@
       async requestPasswordReset(email) {
         if (!this.client) throw new Error("Supabase is not connected.");
         const cleanEmail = String(email || "").trim();
-        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanEmail)) throw new Error("Enter a valid email address.");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw new Error("Enter a valid email address.");
         const { data, error } = await this.withTimeout(
           this.client.auth.resetPasswordForEmail(cleanEmail, { redirectTo: this.getEmailRedirectUrl() }),
           this.AUTH_TIMEOUT_MS,
@@ -8664,7 +8664,7 @@
           const email = (document.getElementById("authEmailInput")?.value || "").trim();
           const ensured = ensureAuthClient();
           if (!ensured.ok) { this.setAuthAlert(false, ensured.reason); this.setAuthCloudPanelOpen(true); return; }
-          if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             this.setAuthAlert(false, "Enter your account email address first."); return;
           }
           forgotBtn.disabled = true;
