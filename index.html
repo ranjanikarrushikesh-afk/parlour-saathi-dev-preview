@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Parlour Saathi — Your Parlour's Smart Partner!</title>
   <meta name="theme-color" content="#C96F89" />
+  <link rel="manifest" href="./parlour_saathi_manifest_v15.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Parlour Saathi" />
   <meta name="description" content="Your Parlour's Smart Partner! Mobile-first salon management & booking assistant for small Indian beauty parlours." />
@@ -6643,6 +6644,12 @@
           this._deferredInstallPrompt = e;
           if (this.activeParlourSub === "settings") this.renderSettingsSection();
         });
+        try {
+          if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
+            navigator.serviceWorker.register("./parlour_saathi_sw_v15.js").catch((err) => { console.warn("[SW v15] Registration failed:", err?.message || err); });
+          }
+        } catch {}
+
         this.mountStaticIcons();
         this.bindGlobalEvents();
         this.bindAuthScreenEvents();
@@ -7520,21 +7527,39 @@
 
       showCustomerRegistrationPrompt() {
         this.renderAuthScreen();
-        this.setAuthAlert(false, this.t("noCustomerAccountRegistered"));
-        const alertBox = document.getElementById("authAlertBox");
-        if (!alertBox) return;
+
+        // An authenticated account without Owner/Customer capability gets one focused
+        // session screen, not a second login form or duplicate registration CTA.
+        const authCard = document.querySelector("#view-auth .auth-card");
+        if (authCard) authCard.style.display = "none";
+        const cloudToggle = document.getElementById("authCloudToggleBtn");
+        const cloudPanel = document.getElementById("authCloudPanel");
+        if (cloudToggle) cloudToggle.style.display = "none";
+        if (cloudPanel) cloudPanel.style.display = "none";
+
+        this.setAuthAlert(false, "");
         document.getElementById("authCreateCustomerAccountBtn")?.remove();
-        const button = document.createElement("button");
-        button.type = "button";
-        button.id = "authCreateCustomerAccountBtn";
-        button.className = "btn btn-primary btn-full";
-        button.style.marginTop = "10px";
-        button.textContent = this.t("createCustomerAccountBtn");
-        alertBox.insertAdjacentElement("afterend", button);
-        button.addEventListener("click", () => {
-          button.remove();
-          this.openCompleteCustomerProfileModal(true);
-        }, { once: true });
+
+        const badge = document.getElementById("authContinueRoleBadge");
+        if (badge) badge.style.display = "none";
+
+        const emailEl = document.getElementById("authContinueEmail");
+        if (emailEl && !document.getElementById("authCustomerRegistrationMessage")) {
+          const message = document.createElement("p");
+          message.id = "authCustomerRegistrationMessage";
+          message.className = "small muted";
+          message.style.margin = "10px 0 4px";
+          message.textContent = this.t("noCustomerAccountRegistered");
+          emailEl.insertAdjacentElement("afterend", message);
+        }
+
+        // Remove any stale success toast left by the previous signed-in account.
+        const toastEl = document.getElementById("toast");
+        if (this._toastTimer) clearTimeout(this._toastTimer);
+        if (toastEl) {
+          toastEl.classList.remove("show");
+          toastEl.textContent = "";
+        }
       },
 
       openCompleteCustomerProfileModal(enterAfterSave = false) {
