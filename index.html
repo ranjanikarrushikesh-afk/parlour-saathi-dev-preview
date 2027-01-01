@@ -2419,6 +2419,7 @@
               <span class="badge badge-soft" id="authContinueRoleBadge">Owner</span>
             </div>
             <div class="auth-continue-email" id="authContinueEmail"></div>
+            <p class="muted auth-customer-registration-message" id="authCustomerRegistrationMessage" style="display:none;">No Customer account is registered for this login. Create one only if you want to use Customer Mode.</p>
             <div id="authContinueActions" style="display:flex;flex-direction:column;gap:8px;">
             </div>
             <button type="button" class="btn btn-outline btn-sm btn-full mt-2" id="authContinueSignOutBtn">Sign Out</button>
@@ -7693,19 +7694,10 @@
         const badge = document.getElementById("authContinueRoleBadge");
         if (badge) badge.style.display = "none";
 
-        const emailEl = document.getElementById("authContinueEmail");
-        if (emailEl && !document.getElementById("authCustomerRegistrationMessage")) {
-          const message = document.createElement("p");
-          message.id = "authCustomerRegistrationMessage";
-          message.className = "muted auth-customer-registration-message";
-          message.style.cssText = "display:block!important;flex:none;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:10px 0 4px;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;line-height:1.5;";
-          emailEl.style.display = "block";
-          emailEl.style.width = "100%";
-          emailEl.style.maxWidth = "100%";
-          emailEl.style.minWidth = "0";
-          emailEl.style.overflowWrap = "anywhere";
-          message.textContent = this.t("noCustomerAccountRegistered");
-          emailEl.insertAdjacentElement("afterend", message);
+        const registrationMessage = document.getElementById("authCustomerRegistrationMessage");
+        if (registrationMessage) {
+          registrationMessage.textContent = this.t("noCustomerAccountRegistered");
+          registrationMessage.style.display = "block";
         }
 
         // Remove any stale success toast left by the previous signed-in account.
@@ -8409,6 +8401,11 @@
             if (lbl) lbl.textContent = this.t("authContinueLabel");
             if (badgeEl) badgeEl.textContent = badgeLabel;
             if (emailEl) emailEl.textContent = sessEmail;
+            const registrationMessage = document.getElementById("authCustomerRegistrationMessage");
+            if (registrationMessage) {
+              registrationMessage.textContent = this.t("noCustomerAccountRegistered");
+              registrationMessage.style.display = (!caps.hasOwner && !caps.hasCustomer) ? "block" : "none";
+            }
             if (soBtn) soBtn.textContent = this.t("supaSignOutBtn");
             if (actionsEl) {
               const btns = [];
