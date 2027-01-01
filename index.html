@@ -6643,6 +6643,11 @@
           this._deferredInstallPrompt = e;
           if (this.activeParlourSub === "settings") this.renderSettingsSection();
         });
+        try {
+          if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
+            navigator.serviceWorker.register("./parlour_saathi_sw_v15.js").catch((err) => { console.warn("[SW v15] Registration failed:", err?.message || err); });
+          }
+        } catch {}
 
         this.mountStaticIcons();
         this.bindGlobalEvents();
@@ -8291,6 +8296,21 @@
             : "pending";
           const proto = (typeof location !== "undefined" && location.protocol) ? location.protocol : "unknown";
           diagEl.textContent = `Status: ${initReason} • Config key (${SUPA_CONFIG_KEY}): ${hasCfgKey ? "present" : "missing"} • Protocol: ${proto}`;
+        }
+
+        // Keep the unregistered authenticated session on a focused screen after
+        // every auth re-render (language changes, callbacks, and refreshes).
+        const activeSession = Boolean(SupabaseService.session?.user?.id);
+        const activeCaps = SupabaseService.capabilities || {};
+        const needsCustomerRegistration = activeSession && !activeCaps.hasOwner && !activeCaps.hasCustomer;
+        if (needsCustomerRegistration) {
+          const focusedHideIds = ["authCloudToggleBtn", "authCloudPanel", "authDiagExportBtn"];
+          const focusedAuthCard = document.querySelector("#view-auth .auth-card");
+          if (focusedAuthCard) focusedAuthCard.style.setProperty("display", "none", "important");
+          focusedHideIds.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.style.setProperty("display", "none", "important");
+          });
         }
       },
 
