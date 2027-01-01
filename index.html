@@ -2949,6 +2949,8 @@
         continueAsOwner: "Continue as Owner",
         continueAsCustomer: "Continue as Customer",
         completeCustProfileBtn: "Complete Personal Customer Profile",
+        noCustomerAccountRegistered: "No Customer account is registered for this login. Create one only if you want to use Customer Mode.",
+        createCustomerAccountBtn: "Create Customer Account",
         completeCustProfileTitle: "Complete Customer Profile",
         completeCustProfileDesc: "Save your personal name and mobile number to use Customer Mode. This stays separate from your parlour business details.",
         personalProfileTitle: "Personal Profile",
@@ -3379,6 +3381,8 @@
         continueAsOwner: "मालक म्हणून पुढे जा",
         continueAsCustomer: "ग्राहक म्हणून पुढे जा",
         completeCustProfileBtn: "वैयक्तिक ग्राहक प्रोफाइल पूर्ण करा",
+        noCustomerAccountRegistered: "या लॉगिनसाठी Customer खाते नोंदणीकृत नाही. Customer Mode वापरायचा असल्यासच नवीन खाते तयार करा.",
+        createCustomerAccountBtn: "Customer खाते तयार करा",
         completeCustProfileTitle: "ग्राहक प्रोफाइल पूर्ण करा",
         completeCustProfileDesc: "ग्राहक मोड वापरण्यासाठी तुमचे वैयक्तिक नाव आणि मोबाईल नंबर सेव्ह करा. ही माहिती पार्लरच्या तपशीलापेक्षा वेगळी राहील.",
         personalProfileTitle: "वैयक्तिक प्रोफाइल",
@@ -3809,6 +3813,8 @@
         continueAsOwner: "मालिक के रूप में जारी रखें",
         continueAsCustomer: "ग्राहक के रूप में जारी रखें",
         completeCustProfileBtn: "व्यक्तिगत ग्राहक प्रोफ़ाइल पूरी करें",
+        noCustomerAccountRegistered: "इस लॉगिन के लिए कोई Customer खाता पंजीकृत नहीं है। Customer Mode चाहिए तभी खाता बनाएँ।",
+        createCustomerAccountBtn: "Customer खाता बनाएँ",
         completeCustProfileTitle: "ग्राहक प्रोफ़ाइल पूरी करें",
         completeCustProfileDesc: "ग्राहक मोड उपयोग करने के लिए अपना व्यक्तिगत नाम और मोबाइल नंबर सेव करें। यह पार्लर विवरण से अलग रहेगा।",
         personalProfileTitle: "व्यक्तिगत प्रोफ़ाइल",
@@ -6577,8 +6583,6 @@
           this._deferredInstallPrompt = e;
           if (this.activeParlourSub === "settings") this.renderSettingsSection();
         });
-        // Dev Preview: service worker disabled to avoid stale cached UI during verification.
-
         this.mountStaticIcons();
         this.bindGlobalEvents();
         this.bindAuthScreenEvents();
@@ -7440,8 +7444,8 @@
         const caps = SupabaseService.capabilities || await SupabaseService.resolveAccountCapabilities().catch(() => null);
         if (mode === "customer") {
           if (!caps?.hasCustomer) {
-            this.openCompleteCustomerProfileModal(true);
-            return;
+            this.showCustomerRegistrationPrompt();
+            return false;
           }
           SupabaseService.setActiveMode("customer");
           this.enterAuthenticatedApp("cust-explore");
@@ -7450,6 +7454,25 @@
             this.refreshCustomerAppointments()
           ]).catch(() => {});
         }
+      },
+
+      showCustomerRegistrationPrompt() {
+        this.renderAuthScreen();
+        this.setAuthAlert(false, this.t("noCustomerAccountRegistered"));
+        const alertBox = document.getElementById("authAlertBox");
+        if (!alertBox) return;
+        document.getElementById("authCreateCustomerAccountBtn")?.remove();
+        const button = document.createElement("button");
+        button.type = "button";
+        button.id = "authCreateCustomerAccountBtn";
+        button.className = "btn btn-primary btn-full";
+        button.style.marginTop = "10px";
+        button.textContent = this.t("createCustomerAccountBtn");
+        alertBox.insertAdjacentElement("afterend", button);
+        button.addEventListener("click", () => {
+          button.remove();
+          this.openCompleteCustomerProfileModal(true);
+        }, { once: true });
       },
 
       openCompleteCustomerProfileModal(enterAfterSave = false) {
@@ -8450,9 +8473,8 @@
                   }
                   return;
                 }
-                // Authenticated account with neither Owner membership nor complete Customer profile
-                this.renderAuthScreen();
-                this.openCompleteCustomerProfileModal(true);
+                // A successful login alone must never register or activate Customer Mode.
+                this.showCustomerRegistrationPrompt();
               }
             } catch (err) {
               if (err?.code === "TIMEOUT" && isCurrentAttempt()) {
