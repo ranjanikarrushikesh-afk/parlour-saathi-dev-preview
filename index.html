@@ -8459,10 +8459,13 @@
         }
         const roleBadge = document.getElementById("authContinueRoleBadge");
         if (roleBadge) roleBadge.style.display = needsCustomerRegistration ? "none" : "";
-        ["authCloudToggleBtn", "authCloudPanel", "authDiagExportBtn"].forEach(id => {
-          const el = document.getElementById(id);
-          if (el) el.style.display = needsCustomerRegistration ? "none" : "";
-        });
+        const cloudToggle = document.getElementById("authCloudToggleBtn");
+        const cloudPanel = document.getElementById("authCloudPanel");
+        const cloudExpanded = cloudToggle?.getAttribute("aria-expanded") === "true";
+        if (cloudToggle) cloudToggle.style.display = needsCustomerRegistration ? "none" : "";
+        if (cloudPanel) cloudPanel.style.display = needsCustomerRegistration ? "none" : (cloudExpanded ? "block" : "none");
+        const diagnosticsButton = document.getElementById("authDiagExportBtn");
+        if (diagnosticsButton) diagnosticsButton.style.display = needsCustomerRegistration ? "none" : "";
       },
 
       bindAuthScreenEvents() {
