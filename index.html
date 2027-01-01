@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Parlour Saathi — Your Parlour's Smart Partner!</title>
   <meta name="theme-color" content="#C96F89" />
-  <link rel="manifest" href="./parlour_saathi_manifest_v15.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Parlour Saathi" />
   <meta name="description" content="Your Parlour's Smart Partner! Mobile-first salon management & booking assistant for small Indian beauty parlours." />
@@ -4489,6 +4488,8 @@
         "resendConfirmationEmail",
         "signOut",
         "getMyProfile",
+        "getMyCustomerAccount",
+        "registerMyCustomerAccount",
         "resolveOwnerParlour",
         "resolveAccountCapabilities"
       ],
@@ -4787,6 +4788,38 @@
         return this.activeProfile;
       },
 
+      async getMyCustomerAccount(isCurrentAttempt = null) {
+        if (!this.client || !this.session?.user?.id) return null;
+        if (typeof isCurrentAttempt === "function" && !isCurrentAttempt()) return null;
+        const { data, error } = await this.withTimeout(
+          this.client.rpc("get_my_customer_account"),
+          this.AUTH_TIMEOUT_MS,
+          "getMyCustomerAccount"
+        );
+        if (typeof isCurrentAttempt === "function" && !isCurrentAttempt()) return null;
+        if (error) throw new Error(`get_my_customer_account: ${error.message}`);
+        return data && typeof data === "object" ? data : null;
+      },
+
+      async registerMyCustomerAccount({ full_name, phone }) {
+        if (!this.client || !this.session?.user?.id) throw new Error("Please sign in first.");
+        const cleanName = String(full_name || "").trim();
+        const cleanPhone = Utils.cleanPhone(phone);
+        if (cleanName.length < 2 || cleanName.length > 120) throw new Error("Enter a valid name (2–120 characters).");
+        if (!Utils.isValidPhone(cleanPhone)) throw new Error("Please enter a valid 10-digit mobile number.");
+        const { data, error } = await this.withTimeout(
+          this.client.rpc("register_my_customer_account", {
+            p_full_name: cleanName,
+            p_phone: cleanPhone
+          }),
+          this.AUTH_TIMEOUT_MS,
+          "registerMyCustomerAccount"
+        );
+        if (error) throw new Error(`register_my_customer_account: ${error.message}`);
+        await this.resolveAccountCapabilities();
+        return data;
+      },
+
       // Authoritative capability check strictly from Supabase tables (parlour_members + profiles).
       // Never trusts localStorage role or user_metadata.role for authorization.
       AUTH_TIMEOUT_MS: 15000,
@@ -4975,9 +5008,10 @@
           return { hasOwner: false, hasCustomer: false, ownerMember: null, ownerBranches: [], profile: null };
         }
         // Independent per-query timeouts & AbortControllers (no shared mask)
-        const [ownerRes, profileRes] = await Promise.allSettled([
+        const [ownerRes, profileRes, customerRes] = await Promise.allSettled([
           this.resolveOwnerParlour(isCurrentAttempt),
-          this.getMyProfile(isCurrentAttempt)
+          this.getMyProfile(isCurrentAttempt),
+          this.getMyCustomerAccount(isCurrentAttempt)
         ]);
         if (typeof isCurrentAttempt === "function" && !isCurrentAttempt()) {
           return { stale: true, hasOwner: false, hasCustomer: false, ownerMember: null, ownerBranches: [], profile: null };
@@ -4992,12 +5026,18 @@
           if (!err.operation) err.operation = "getMyProfile";
           throw err;
         }
+        if (customerRes.status === "rejected") {
+          const err = customerRes.reason || new Error("Failed to check Customer account registration.");
+          if (!err.operation) err.operation = "getMyCustomerAccount";
+          throw err;
+        }
         const ownerMember = ownerRes.value || null;
         const ownerBranches = Array.isArray(this.ownerContext?.branches) ? this.ownerContext.branches : [];
         const profile = profileRes.value || null;
         const hasOwner = Boolean((ownerMember && ownerMember.parlour_id) || ownerBranches.length > 0);
-        const hasCustomer = this.isCustomerProfileComplete(profile);
-        this.capabilities = { hasOwner, hasCustomer, ownerMember, ownerBranches, ownerContext: this.ownerContext, profile };
+        const customerAccount = customerRes.value || null;
+        const hasCustomer = Boolean(customerAccount && customerAccount.user_id === this.session.user.id);
+        this.capabilities = { hasOwner, hasCustomer, ownerMember, ownerBranches, ownerContext: this.ownerContext, profile, customerAccount };
         return this.capabilities;
       },
 
@@ -6583,12 +6623,6 @@
           this._deferredInstallPrompt = e;
           if (this.activeParlourSub === "settings") this.renderSettingsSection();
         });
-        try {
-          if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
-            navigator.serviceWorker.register("./parlour_saathi_sw_v15.js").catch((err) => { console.warn("[SW v15] Registration failed:", err?.message || err); });
-          }
-        } catch {}
-
         this.mountStaticIcons();
         this.bindGlobalEvents();
         this.bindAuthScreenEvents();
@@ -7333,6 +7367,8 @@
             resolveAccountCapabilities: this.t("authOpCapabilities"),
             resolveOwnerParlour: this.t("authOpOwnerCheck"),
             getMyProfile: this.t("authOpProfileCheck"),
+            getMyCustomerAccount: this.t("authOpCapabilities"),
+            registerMyCustomerAccount: this.t("authOpCapabilities"),
             exchangeCodeForSession: this.t("authOpEmailVerify")
           };
           const opLabel = opMap[err.operation] || err.operation || this.t("authOpSignIn");
@@ -7501,7 +7537,7 @@
         `;
         const footer = `
           <button type="button" class="btn btn-outline" style="flex:1;" id="cpCancelBtn">${Utils.esc(this.t("close"))}</button>
-          <button type="button" class="btn btn-primary" style="flex:1.4;" id="cpSaveBtn">${Utils.esc(this.t("savePersonalProfileBtn"))}</button>
+          <button type="button" class="btn btn-primary" style="flex:1.4;" id="cpSaveBtn">${Utils.esc(this.t("createCustomerAccountBtn"))}</button>
         `;
         this.openModal(this.t("completeCustProfileTitle"), body, footer);
         document.getElementById("cpCancelBtn").addEventListener("click", () => this.closeModal());
@@ -7517,9 +7553,13 @@
           }
           btn.disabled = true;
           try {
-            await SupabaseService.upsertMyProfile({ full_name: fullName, phone });
+            if (enterAfterSave) {
+              await SupabaseService.registerMyCustomerAccount({ full_name: fullName, phone });
+            } else {
+              await SupabaseService.upsertMyProfile({ full_name: fullName, phone });
+            }
             this.closeModal();
-            this.toast(this.t("personalProfileSaved"));
+            this.toast(enterAfterSave ? this.t("signedInAsCustomerToast") : this.t("personalProfileSaved"));
             if (enterAfterSave) {
               await this.enterAuthorizedMode("customer");
             } else if (this.authGateState !== "authenticated") {
@@ -8148,7 +8188,7 @@
           if (sess) {
             const caps = SupabaseService.capabilities || {
               hasOwner: Boolean(SupabaseService.activeParlourId),
-              hasCustomer: SupabaseService.isCustomerProfileComplete(SupabaseService.activeProfile)
+              hasCustomer: false
             };
             const sessEmail = sess.user?.email || "";
             const badgeLabel = (caps.hasOwner && caps.hasCustomer)
@@ -8398,8 +8438,8 @@
                 const res = await SupabaseService.signUp(email, pass, role);
                 if (res?.session) {
                   if (role === "customer") {
-                    Promise.allSettled([this.refreshCustomerParlours(), this.refreshCustomerAppointments()]).catch(() => {});
-                    this.enterAuthenticatedApp("cust-explore");
+                    // A confirmed sign-up creates an auth identity, not a Customer account.
+                    this.showCustomerRegistrationPrompt();
                   } else {
                     const signUpCaps = res.capabilities || SupabaseService.capabilities || {};
                     const member = (signUpCaps.ownerMember && signUpCaps.ownerMember.parlour_id)
@@ -13564,7 +13604,7 @@
               showSupaError(msg);
               this.toast(msg);
             } else if (role === "customer") {
-              this.openCompleteCustomerProfileModal(true);
+              this.showCustomerRegistrationPrompt();
             }
             this.renderHeader();
             this.renderSettingsSection();
@@ -13617,9 +13657,8 @@
               this.renderSettingsSection();
               return;
             }
-            showSupaStatus(true, this.t("signedInAsCustomer"), "signedInAsCustomer");
-            this.toast(this.t("signedInAsCustomerToast"));
-            this.renderSettingsSection();
+            // Creating an Auth identity is not Customer account registration.
+            this.showCustomerRegistrationPrompt();
           } catch (err) {
             showSupaError(`${this.t("supaSyncErr")} ${err.message || err}`);
           } finally {
