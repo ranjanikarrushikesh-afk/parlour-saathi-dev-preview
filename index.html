@@ -4922,6 +4922,9 @@
             auth: {
               persistSession: true,
               autoRefreshToken: true,
+              // Callback URLs are processed once by handleAuthRedirectCallback below.
+              // Prevent the SDK initializer from racing the app's explicit PKCE/implicit exchange.
+              detectSessionInUrl: false,
               storage: safeStorage
             }
           });
@@ -5169,11 +5172,16 @@
             }
             return { isAuthCallback: true, ok: true, type: cbType || "signup", hasSession: Boolean(data?.session) };
           }
-          if (accessToken && this.client.auth && typeof this.client.auth.getSession === "function") {
+          if (accessToken && this.client.auth && typeof this.client.auth.setSession === "function") {
+            const refreshToken = hashParams.get("refresh_token");
+            if (!refreshToken) {
+              cleanUrl();
+              return { isAuthCallback: true, ok: false, error: "The sign-in link is incomplete. Request a new email and open the full link on this device." };
+            }
             const { data, error } = await this.withTimeout(
-              this.client.auth.getSession(),
+              this.client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken }),
               this.SESSION_RESTORE_TIMEOUT_MS,
-              "getSession"
+              "setSessionFromAuthLink"
             );
             if (typeof isCurrentAttempt === "function" && !isCurrentAttempt()) {
               return { isAuthCallback: true, stale: true };
