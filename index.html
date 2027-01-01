@@ -8454,7 +8454,7 @@
                       await this.syncWithSupabase();
                     }
                   }
-                  if (!(role === "owner")) this.toast(this.t("supaSyncOk"));
+                  if (role === "owner") this.toast(this.t("supaSyncOk"));
                 } else {
                   this.setAuthAlert(true, this.t("authSignUpConfirmHint"));
                   this.authMode = "signin";
