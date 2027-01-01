@@ -3062,6 +3062,7 @@
         custExploreSub: "Discover published beauty parlours, view services, and book your slot.",
         custExploreLoading: "Loading published parlours…",
         custExploreLoadFailed: "Couldn't load published parlours",
+        custSlotsLoadFailed: "We couldn't verify availability. Please retry before booking.",
         retry: "Retry",
         custPublishedHeading: "Published Parlours",
         custSearchTitle: "Search / Discover",
@@ -3504,6 +3505,7 @@
         custExploreSub: "प्रसिद्ध ब्युटी पार्लर पहा, सेवा तपासा आणि वेळ बुक करा.",
         custExploreLoading: "प्रकाशित पार्लर लोड होत आहेत…",
         custExploreLoadFailed: "प्रकाशित पार्लर लोड होऊ शकले नाहीत",
+        custSlotsLoadFailed: "उपलब्धता तपासता आली नाही. बुकिंग करण्यापूर्वी पुन्हा प्रयत्न करा.",
         retry: "पुन्हा प्रयत्न करा",
         custPublishedHeading: "प्रकाशित पार्लर",
         custSearchTitle: "शोधा / एक्सप्लोर",
@@ -3946,6 +3948,7 @@
         custExploreSub: "प्रकाशित ब्यूटी पार्लर देखें, सेवाएं जानें और स्लॉट बुक करें।",
         custExploreLoading: "प्रकाशित पार्लर लोड हो रहे हैं…",
         custExploreLoadFailed: "प्रकाशित पार्लर लोड नहीं हो पाए",
+        custSlotsLoadFailed: "उपलब्धता की जाँच नहीं हो सकी। बुकिंग से पहले फिर से प्रयास करें।",
         retry: "फिर से प्रयास करें",
         custPublishedHeading: "प्रकाशित पार्लर",
         custSearchTitle: "खोजें / एक्सप्लोर",
@@ -10386,6 +10389,8 @@
         const initPhone = String(prof.phone || "").trim();
         const selectedServices = [];
         let isLoadingBusy = false;
+        let busyLoadError = "";
+        let busyLoadSeq = 0;
 
         const body = `
           <div class="mb-2" style="padding-bottom:10px;border-bottom:1px solid var(--border);">
@@ -10598,8 +10603,23 @@
           if (isLoadingBusy) {
             hideError();
             cbTimeErr.classList.remove("show");
+            cbSubmitBtn.disabled = true;
             cbSlotsWrap.innerHTML = `<div class="small muted">${Utils.esc(this.t("custLoadingSlots"))}</div>`;
             cbTimeRangePreview.textContent = "";
+            return;
+          }
+
+          if (busyLoadError) {
+            cbTime.value = "";
+            cbTimeRangePreview.textContent = "";
+            cbSubmitBtn.disabled = true;
+            cbSlotsWrap.innerHTML = `
+              <div class="small muted">${Utils.esc(this.t("custSlotsLoadFailed"))}</div>
+              <div class="small muted mt-1">${Utils.esc(busyLoadError)}</div>
+              <button type="button" class="btn btn-outline btn-sm mt-2" id="cbRetrySlotsBtn">${Utils.esc(this.t("retry"))}</button>
+            `;
+            const retryBtn = document.getElementById("cbRetrySlotsBtn");
+            if (retryBtn) retryBtn.addEventListener("click", () => loadBusyForSelectedDate());
             return;
           }
 
@@ -10722,7 +10742,9 @@
 
         const loadBusyForSelectedDate = async () => {
           const targetDate = cbDate.value || todayISO;
+          const requestSeq = ++busyLoadSeq;
           isLoadingBusy = true;
+          busyLoadError = "";
           cbTime.value = "";
           cbCustomTime.value = "";
           hideError();
@@ -10731,11 +10753,16 @@
           try {
             await this.loadCustomerBusySlots(targetDate);
           } catch (err) {
-            showError(err.message || String(err));
+            if (requestSeq === busyLoadSeq) {
+              busyLoadError = err?.message || String(err);
+              showError(this.t("custSlotsLoadFailed"));
+            }
           } finally {
-            isLoadingBusy = false;
-            if (cbDate.value === targetDate && document.getElementById("cbSlotsWrap")) {
-              renderSlots();
+            if (requestSeq === busyLoadSeq) {
+              isLoadingBusy = false;
+              if (cbDate.value === targetDate && document.getElementById("cbSlotsWrap")) {
+                renderSlots();
+              }
             }
           }
         };
@@ -10775,7 +10802,7 @@
 
         let submitting = false;
         cbSubmitBtn.addEventListener("click", async () => {
-          if (submitting || isLoadingBusy) return;
+          if (submitting || isLoadingBusy || busyLoadError) return;
           hideError();
           const name = cbName.value.trim();
           const phone = Utils.cleanPhone(cbPhone.value);
