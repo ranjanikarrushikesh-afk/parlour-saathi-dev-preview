@@ -3060,6 +3060,9 @@
         custTagline: "Discover & Book Trusted Parlours",
         custExploreTitle: "Explore Parlours",
         custExploreSub: "Discover published beauty parlours, view services, and book your slot.",
+        custExploreLoading: "Loading published parlours…",
+        custExploreLoadFailed: "Couldn't load published parlours",
+        retry: "Retry",
         custPublishedHeading: "Published Parlours",
         custSearchTitle: "Search / Discover",
         custSearchPlaceholder: "Search parlour name or area...",
@@ -3499,6 +3502,9 @@
         custTagline: "विश्वासार्ह पार्लर शोधा आणि बुक करा",
         custExploreTitle: "पार्लर पहा",
         custExploreSub: "प्रसिद्ध ब्युटी पार्लर पहा, सेवा तपासा आणि वेळ बुक करा.",
+        custExploreLoading: "प्रकाशित पार्लर लोड होत आहेत…",
+        custExploreLoadFailed: "प्रकाशित पार्लर लोड होऊ शकले नाहीत",
+        retry: "पुन्हा प्रयत्न करा",
         custPublishedHeading: "प्रकाशित पार्लर",
         custSearchTitle: "शोधा / एक्सप्लोर",
         custSearchPlaceholder: "पार्लरचे नाव किंवा परिसर शोधा...",
@@ -3938,6 +3944,9 @@
         custTagline: "भरोसेमंद पार्लर खोजें और बुक करें",
         custExploreTitle: "पार्लर देखें",
         custExploreSub: "प्रकाशित ब्यूटी पार्लर देखें, सेवाएं जानें और स्लॉट बुक करें।",
+        custExploreLoading: "प्रकाशित पार्लर लोड हो रहे हैं…",
+        custExploreLoadFailed: "प्रकाशित पार्लर लोड नहीं हो पाए",
+        retry: "फिर से प्रयास करें",
         custPublishedHeading: "प्रकाशित पार्लर",
         custSearchTitle: "खोजें / एक्सप्लोर",
         custSearchPlaceholder: "पार्लर का नाम या क्षेत्र खोजें...",
@@ -6685,7 +6694,7 @@
         if (this.customerParloursError) {
           return `
             <div class="card card-cream mb-3">
-              <div class="fw-700 small" style="color:var(--danger);">Failed to load published parlours</div>
+              <div class="fw-700 small" style="color:var(--danger);">${Utils.esc(this.t("custExploreLoadFailed"))}</div>
               <div class="small muted mt-1">${Utils.esc(this.customerParloursError)}</div>
               <button type="button" class="btn btn-outline btn-sm mt-2" data-cust-refresh-parlours>Retry</button>
             </div>
@@ -9560,7 +9569,7 @@
         this.renderCustomerLocationBar("custExplore");
 
         if (this.customerParloursLoading) {
-          el.innerHTML = `<div class="card card-cream"><div class="small muted">Loading published parlours…</div></div>`;
+          el.innerHTML = `<div class="card card-cream"><div class="small muted">${Utils.esc(this.t("custExploreLoading"))}</div></div>`;
           return;
         }
         if (this.customerParloursError) {
@@ -9568,7 +9577,7 @@
             <div class="card card-cream">
               <div class="fw-700 small" style="color:var(--danger);">Failed to load published parlours</div>
               <div class="small muted mt-1">${Utils.esc(this.customerParloursError)}</div>
-              <button type="button" class="btn btn-outline btn-sm mt-2" id="ceRetryBtn">Retry</button>
+              <button type="button" class="btn btn-outline btn-sm mt-2" id="ceRetryBtn">${Utils.esc(this.t("retry"))}</button>
             </div>
           `;
           document.getElementById("ceRetryBtn").addEventListener("click", () => this.refreshCustomerParlours());
