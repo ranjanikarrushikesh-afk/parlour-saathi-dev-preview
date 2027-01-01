@@ -4816,7 +4816,27 @@
           "registerMyCustomerAccount"
         );
         if (error) throw new Error(`register_my_customer_account: ${error.message}`);
-        await this.resolveAccountCapabilities();
+        // The registration RPC is the authoritative commit point. Do not turn a
+        // successful database registration into a visible failure just because
+        // a second, unrelated capability refresh has a transient network error.
+        if (!data || data.user_id !== this.session.user.id) {
+          throw new Error("Customer account registration could not be verified. Please refresh your session before continuing.");
+        }
+        this.activeProfile = {
+          ...(this.activeProfile || {}),
+          full_name: data.full_name || cleanName,
+          phone: data.phone || cleanPhone
+        };
+        this.capabilities = {
+          ...(this.capabilities || {}),
+          hasOwner: Boolean(this.capabilities?.hasOwner),
+          hasCustomer: true,
+          ownerMember: this.capabilities?.ownerMember || null,
+          ownerBranches: Array.isArray(this.capabilities?.ownerBranches) ? this.capabilities.ownerBranches : [],
+          ownerContext: this.capabilities?.ownerContext || this.ownerContext || null,
+          profile: this.activeProfile,
+          customerAccount: data
+        };
         return data;
       },
 
