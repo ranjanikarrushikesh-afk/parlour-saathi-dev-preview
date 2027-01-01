@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Parlour Saathi — Your Parlour's Smart Partner!</title>
   <meta name="theme-color" content="#C96F89" />
-  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="manifest" href="./parlour_saathi_manifest_v15.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Parlour Saathi" />
   <meta name="description" content="Your Parlour's Smart Partner! Mobile-first salon management & booking assistant for small Indian beauty parlours." />
@@ -6583,6 +6583,12 @@
           this._deferredInstallPrompt = e;
           if (this.activeParlourSub === "settings") this.renderSettingsSection();
         });
+        try {
+          if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
+            navigator.serviceWorker.register("./parlour_saathi_sw_v15.js").catch((err) => { console.warn("[SW v15] Registration failed:", err?.message || err); });
+          }
+        } catch {}
+
         this.mountStaticIcons();
         this.bindGlobalEvents();
         this.bindAuthScreenEvents();
@@ -8147,7 +8153,7 @@
             const sessEmail = sess.user?.email || "";
             const badgeLabel = (caps.hasOwner && caps.hasCustomer)
               ? this.t("dualRoleLabel")
-              : (caps.hasOwner ? this.t("supaRoleOwner") : this.t("supaRoleCustomer"));
+              : (caps.hasOwner ? this.t("supaRoleOwner") : (caps.hasCustomer ? this.t("supaRoleCustomer") : this.t("noCustomerAccountRegistered")));
             continueCard.style.display = "block";
             const lbl = document.getElementById("authContinueLabel");
             const badgeEl = document.getElementById("authContinueRoleBadge");
@@ -8175,7 +8181,7 @@
               } else if (caps.hasCustomer) {
                 btns.push(`<button type="button" class="btn btn-primary btn-full" id="authContinueCustomerBtn">${Utils.esc(this.t("continueAsCustomer"))}</button>`);
               } else {
-                btns.push(`<button type="button" class="btn btn-primary btn-full" id="authSetupCustomerBtn">${Utils.esc(this.t("completeCustProfileBtn"))}</button>`);
+                btns.push(`<button type="button" class="btn btn-primary btn-full" id="authSetupCustomerBtn">${Utils.esc(this.t("createCustomerAccountBtn"))}</button>`);
               }
               actionsEl.innerHTML = btns.join("");
               const oBtn = document.getElementById("authContinueOwnerBtn") || document.getElementById("authSwitchOwnerBtn");
