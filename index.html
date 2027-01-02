@@ -2376,7 +2376,22 @@
       flex-shrink: 0;
       min-height: 44px;
     }
-  </style>
+  
+    .branch-switcher{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;max-width:48vw;min-width:132px;padding:9px 11px;border:1px solid #E8C8D4;border-radius:12px;background:#FFF9FC;color:#74334F;font:600 12px inherit;line-height:1.25;cursor:pointer}
+    .branch-switcher span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .branch-picker-overlay{position:fixed;inset:0;z-index:10050;background:rgba(35,20,28,.48);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+    .branch-picker-sheet{width:min(100%,480px);max-height:min(78vh,620px);overflow:auto;background:#FFFCFD;border-radius:22px 22px 18px 18px;padding:22px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 18px 55px rgba(35,20,28,.24);color:#382631}
+    .branch-picker-sheet h2{font-size:19px;margin:0 0 7px;font-weight:750}
+    .branch-picker-sheet p{font-size:13px;line-height:1.5;color:#786873;margin:0 0 17px}
+    .branch-picker-list{display:grid;gap:9px}
+    .branch-picker-option{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:14px;border:1px solid #EADDE3;border-radius:14px;background:#fff;color:#382631;cursor:pointer}
+    .branch-picker-option.active{border-color:#B65B7C;background:#FFF4F8}
+    .branch-picker-name{font-size:14px;font-weight:700;min-width:0}
+    .branch-picker-meta{display:flex;align-items:center;gap:9px;color:#98617A;flex-shrink:0}
+    .branch-picker-meta small{font-size:11px;text-transform:capitalize}
+    .branch-picker-meta strong{font-size:17px;color:#A33E68}
+    .branch-picker-close{width:100%;margin-top:14px;min-height:44px;border:0;border-radius:12px;background:#F4E9EE;color:#71364F;font-weight:700;cursor:pointer}
+</style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.107.0/dist/umd/supabase.min.js" defer></script>
 </head>
 <body>
@@ -2392,7 +2407,7 @@
       </div>
       <div class="header-actions">
         <span class="demo-pill" id="demoModePill">DEMO</span>
-        <select id="branchSwitcher" class="select branch-switcher" aria-label="Select branch" style="display:none;"></select>
+        <button id="branchSwitcher" class="branch-switcher" type="button" aria-label="Select branch" style="display:none;"><span id="branchSwitcherText"></span><span aria-hidden="true">⌄</span></button>
         <button class="lang-pill" id="quickLangBtn" type="button" aria-label="Change Language">
           <span id="quickLangLabel">EN</span>
         </button>
@@ -9025,17 +9040,70 @@
 
         // Switch between authorized organization branches; every RPC still validates access server-side.
         const branchSwitcher = document.getElementById("branchSwitcher");
-        if (branchSwitcher) branchSwitcher.addEventListener("change", async () => {
-          const branch = (SupabaseService.capabilities?.ownerBranches || []).find(b => b.parlour_id === branchSwitcher.value);
-          if (!branch || branch.parlour_id === SupabaseService.activeParlourId) return;
-          SupabaseService.activeParlourId = branch.parlour_id;
-          SupabaseService.activeMemberRole = branch.role;
-          SupabaseService.saveConfig({ ...SupabaseService.loadConfig(), ownerParlourId: branch.parlour_id });
-          this.ensureOwnerStateScopedToParlour(branch.parlour_id);
-          SupabaseService.setActiveMode("owner");
-          this.renderHeader();
-          await this.refreshOwnerAppointments();
-          this.renderAll();
+        if (branchSwitcher) branchSwitcher.addEventListener("click", () => {
+          const branches = Array.isArray(SupabaseService.capabilities?.ownerBranches) ? SupabaseService.capabilities.ownerBranches : [];
+          if (branches.length < 2) return;
+          const existing = document.getElementById("branchPickerOverlay");
+          if (existing) existing.remove();
+          const overlay = document.createElement("div");
+          overlay.id = "branchPickerOverlay";
+          overlay.className = "branch-picker-overlay";
+          const sheet = document.createElement("section");
+          sheet.className = "branch-picker-sheet";
+          sheet.setAttribute("role", "dialog");
+          sheet.setAttribute("aria-modal", "true");
+          const heading = document.createElement("h2");
+          heading.textContent = this.t("selectBranchTitle");
+          const description = document.createElement("p");
+          description.textContent = this.t("selectBranchDesc");
+          const list = document.createElement("div");
+          list.className = "branch-picker-list";
+          branches.forEach(branch => {
+            const item = document.createElement("button");
+            item.type = "button";
+            item.className = "branch-picker-option" + (branch.parlour_id === SupabaseService.activeParlourId ? " active" : "");
+            const name = document.createElement("span");
+            const branchName = String(branch.name || branch.organization_name || this.t("branchSwitcherLabel"));
+            const role = document.createElement("small");
+            role.textContent = String(branch.role || "");
+            name.className = "branch-picker-name";
+            name.textContent = branchName;
+            const meta = document.createElement("span");
+            meta.className = "branch-picker-meta";
+            meta.appendChild(role);
+            if (branch.parlour_id === SupabaseService.activeParlourId) {
+              const check = document.createElement("strong");
+              check.textContent = "✓";
+              meta.appendChild(check);
+            }
+            item.appendChild(name);
+            item.appendChild(meta);
+            item.addEventListener("click", async () => {
+              overlay.remove();
+              if (branch.parlour_id === SupabaseService.activeParlourId) return;
+              SupabaseService.activeParlourId = branch.parlour_id;
+              SupabaseService.activeMemberRole = branch.role;
+              SupabaseService.saveConfig({ ...SupabaseService.loadConfig(), ownerParlourId: branch.parlour_id });
+              this.ensureOwnerStateScopedToParlour(branch.parlour_id);
+              SupabaseService.setActiveMode("owner");
+              this.renderHeader();
+              await this.refreshOwnerAppointments();
+              this.renderAll();
+            });
+            list.appendChild(item);
+          });
+          const close = document.createElement("button");
+          close.type = "button";
+          close.className = "branch-picker-close";
+          close.textContent = this.t("close");
+          close.addEventListener("click", () => overlay.remove());
+          sheet.appendChild(heading);
+          sheet.appendChild(description);
+          sheet.appendChild(list);
+          sheet.appendChild(close);
+          overlay.appendChild(sheet);
+          overlay.addEventListener("click", event => { if (event.target === overlay) overlay.remove(); });
+          document.body.appendChild(overlay);
         });
 
         // FAB New Booking
@@ -9275,19 +9343,11 @@
         if (branchSwitcher) {
           const branches = Array.isArray(SupabaseService.capabilities?.ownerBranches) ? SupabaseService.capabilities.ownerBranches : [];
           const showSwitcher = !isCust && branches.length > 1;
-          branchSwitcher.style.display = showSwitcher ? "block" : "none";
+          branchSwitcher.style.display = showSwitcher ? "inline-flex" : "none";
           branchSwitcher.setAttribute("aria-label", this.t("branchSwitcherLabel"));
-          if (showSwitcher) {
-            branchSwitcher.innerHTML = branches.map(branch => {
-              const organizationName = String(branch.organization_name || "").trim();
-              const branchName = String(branch.name || "").trim();
-              const label = organizationName && branchName && organizationName.toLocaleLowerCase() !== branchName.toLocaleLowerCase()
-                ? `${organizationName} · ${branchName}`
-                : (branchName || organizationName || "Parlour branch");
-              return `<option value="${Utils.esc(branch.parlour_id)}">${Utils.esc(label)}</option>`;
-            }).join("");
-            branchSwitcher.value = SupabaseService.activeParlourId || branches[0].parlour_id;
-          }
+          const activeBranch = branches.find(branch => branch.parlour_id === SupabaseService.activeParlourId) || branches[0];
+          const branchText = document.getElementById("branchSwitcherText");
+          if (branchText && activeBranch) branchText.textContent = String(activeBranch.name || activeBranch.organization_name || this.t("branchSwitcherLabel"));
         }
         if (isCust) {
           if (logoEl) logoEl.innerHTML = Icons.logo;
