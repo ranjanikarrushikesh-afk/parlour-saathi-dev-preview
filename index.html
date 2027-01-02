@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Parlour Saathi — Your Parlour's Smart Partner!</title>
   <meta name="theme-color" content="#C96F89" />
+  
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Parlour Saathi" />
   <meta name="description" content="Your Parlour's Smart Partner! Mobile-first salon management & booking assistant for small Indian beauty parlours." />
@@ -3191,6 +3192,8 @@
         savePersonalProfileBtn: "Save Personal Profile",
         personalProfileSaved: "Personal profile saved!",
         switchToOwnerMode: "Switch to Owner Mode",
+        continueAsManager: "Continue as Manager",
+        supaRoleManager: "Manager",
         switchToCustomerMode: "Switch to Customer Mode",
         fullNameLabel: "Full Name",
         custModeCardTitle: "Personal Customer Mode",
@@ -3639,6 +3642,8 @@
         savePersonalProfileBtn: "वैयक्तिक प्रोफाइल सेव्ह करा",
         personalProfileSaved: "वैयक्तिक प्रोफाइल सेव्ह झाले!",
         switchToOwnerMode: "पार्लर मालक मोडमध्ये जा",
+        continueAsManager: "व्यवस्थापक म्हणून पुढे जा",
+        supaRoleManager: "व्यवस्थापक",
         switchToCustomerMode: "ग्राहक मोडमध्ये जा",
         fullNameLabel: "पूर्ण नाव",
         custModeCardTitle: "वैयक्तिक ग्राहक मोड",
@@ -4087,6 +4092,8 @@
         savePersonalProfileBtn: "व्यक्तिगत प्रोफ़ाइल सेव करें",
         personalProfileSaved: "व्यक्तिगत प्रोफ़ाइल सेव हो गई!",
         switchToOwnerMode: "पार्लर मालिक मोड में जाएं",
+        continueAsManager: "मैनेजर के रूप में जारी रखें",
+        supaRoleManager: "मैनेजर",
         switchToCustomerMode: "ग्राहक मोड में जाएं",
         fullNameLabel: "पूरा नाम",
         custModeCardTitle: "व्यक्तिगत ग्राहक मोड",
@@ -5102,9 +5109,13 @@
         this.capabilities = {
           ...(this.capabilities || {}),
           hasOwner: Boolean(this.capabilities?.hasOwner),
+          hasManager: Boolean(this.capabilities?.hasManager),
+          hasParlourAccess: Boolean(this.capabilities?.hasParlourAccess),
           hasCustomer: true,
           ownerMember: this.capabilities?.ownerMember || null,
           ownerBranches: Array.isArray(this.capabilities?.ownerBranches) ? this.capabilities.ownerBranches : [],
+          managerBranches: Array.isArray(this.capabilities?.managerBranches) ? this.capabilities.managerBranches : [],
+          workspaceBranches: Array.isArray(this.capabilities?.workspaceBranches) ? this.capabilities.workspaceBranches : [],
           ownerContext: this.capabilities?.ownerContext || this.ownerContext || null,
           profile: this.activeProfile,
           customerAccount: data
@@ -5302,7 +5313,7 @@
           this.activeProfile = null;
           this.ownerContext = null;
           this.capabilities = null;
-          return { hasOwner: false, hasCustomer: false, ownerMember: null, ownerBranches: [], profile: null };
+          return { hasOwner: false, hasManager: false, hasParlourAccess: false, hasCustomer: false, ownerMember: null, ownerBranches: [], managerBranches: [], profile: null };
         }
         // Independent per-query timeouts & AbortControllers (no shared mask)
         const [ownerRes, profileRes, customerRes] = await Promise.allSettled([
@@ -5311,7 +5322,7 @@
           this.getMyCustomerAccount(isCurrentAttempt)
         ]);
         if (typeof isCurrentAttempt === "function" && !isCurrentAttempt()) {
-          return { stale: true, hasOwner: false, hasCustomer: false, ownerMember: null, ownerBranches: [], profile: null };
+          return { stale: true, hasOwner: false, hasManager: false, hasParlourAccess: false, hasCustomer: false, ownerMember: null, ownerBranches: [], managerBranches: [], profile: null };
         }
         if (ownerRes.status === "rejected") {
           const err = ownerRes.reason || new Error("Failed to check parlour membership.");
@@ -5328,13 +5339,17 @@
           if (!err.operation) err.operation = "getMyCustomerAccount";
           throw err;
         }
-        const ownerMember = ownerRes.value || null;
-        const ownerBranches = Array.isArray(this.ownerContext?.branches) ? this.ownerContext.branches : [];
+        const allBranches = Array.isArray(this.ownerContext?.branches) ? this.ownerContext.branches : [];
+        const ownerBranches = allBranches.filter(branch => ["owner","branch_owner","org_owner","org_admin","organization_owner","organization_admin"].includes(String(branch.role || branch.display_role || "").toLowerCase()));
+        const managerBranches = allBranches.filter(branch => ["manager","receptionist","staff"].includes(String(branch.role || branch.display_role || "").toLowerCase()));
+        const ownerMember = ownerBranches.find(branch => branch.parlour_id === this.activeParlourId) || ownerBranches[0] || null;
         const profile = profileRes.value || null;
-        const hasOwner = Boolean((ownerMember && ownerMember.parlour_id) || ownerBranches.length > 0);
+        const hasOwner = ownerBranches.length > 0;
+        const hasManager = managerBranches.length > 0;
+        const hasParlourAccess = hasOwner || hasManager;
         const customerAccount = customerRes.value || null;
         const hasCustomer = Boolean(customerAccount && customerAccount.user_id === this.session.user.id);
-        this.capabilities = { hasOwner, hasCustomer, ownerMember, ownerBranches, ownerContext: this.ownerContext, profile, customerAccount };
+        this.capabilities = { hasOwner, hasManager, hasParlourAccess, hasCustomer, ownerMember, ownerBranches, managerBranches, workspaceBranches: allBranches, ownerContext: this.ownerContext, profile, customerAccount };
         return this.capabilities;
       },
 
@@ -5498,7 +5513,7 @@
           parlourId: capabilities.ownerMember?.parlour_id || null,
           memberRole: capabilities.ownerMember?.role || null,
           capabilities,
-          noParlourMember: !capabilities.hasOwner
+          noParlourMember: !capabilities.hasParlourAccess
         };
       },
 
@@ -6985,6 +7000,7 @@
           this._deferredInstallPrompt = e;
           if (this.activeParlourSub === "settings") this.renderSettingsSection();
         });
+        // Service worker disabled in Dev Preview to avoid stale cached app code.
 
         this.mountStaticIcons();
         this.bindGlobalEvents();
@@ -7537,7 +7553,7 @@
           !SupabaseService.client ||
           !SupabaseService.session ||
           !SupabaseService.activeParlourId ||
-          !SupabaseService.capabilities?.hasOwner
+          !SupabaseService.capabilities?.hasParlourAccess
         ) {
           return;
         }
@@ -7887,6 +7903,22 @@
           return true;
         }
         const caps = SupabaseService.capabilities || await SupabaseService.resolveAccountCapabilities().catch(() => null);
+        if (mode === "manager") {
+          const managerBranches = Array.isArray(caps?.managerBranches) ? caps.managerBranches : [];
+          if (!managerBranches.length) { this.showAuthScreen(this.t("supaNoMemberErr"), false, false); return false; }
+          let member = managerBranches.find(branch => branch.parlour_id === SupabaseService.activeParlourId) || null;
+          if (!member && managerBranches.length === 1) member = managerBranches[0];
+          if (!member && managerBranches.length > 1) member = await this.chooseOwnerBranch(managerBranches);
+          if (!member) return false;
+          SupabaseService.activeParlourId = member.parlour_id;
+          SupabaseService.activeMemberRole = member.role || "manager";
+          SupabaseService.capabilities = { ...(SupabaseService.capabilities || {}), hasParlourAccess: true };
+          this.ensureOwnerStateScopedToParlour(member.parlour_id);
+          SupabaseService.setActiveMode("owner");
+          this.enterAuthenticatedApp("home");
+          if (!options.skipInitialRefresh) this.refreshOwnerAppointments();
+          return true;
+        }
         if (mode === "customer") {
           if (!caps?.hasCustomer) {
             this.showCustomerRegistrationPrompt();
@@ -8470,7 +8502,7 @@
       enterAuthenticatedApp(targetNav = null) {
         const isCust = this.isCustomerMode();
         const isManager = !isCust && String(SupabaseService.activeMemberRole || "").toLowerCase() === "manager";
-        if (!isCust && (!SupabaseService.session || !SupabaseService.activeParlourId || !SupabaseService.capabilities?.hasOwner)) {
+        if (!isCust && (!SupabaseService.session || !SupabaseService.activeParlourId || !SupabaseService.capabilities?.hasParlourAccess)) {
           this.showAuthScreen(this.t("supaNoMemberErr"), false, false);
           return;
         }
@@ -8612,7 +8644,7 @@
             const sessEmail = sess.user?.email || "";
             const badgeLabel = (caps.hasOwner && caps.hasCustomer)
               ? this.t("dualRoleLabel")
-              : (caps.hasOwner ? this.t("supaRoleOwner") : (caps.hasCustomer ? this.t("supaRoleCustomer") : this.t("noCustomerAccountRegistered")));
+              : (caps.hasOwner ? this.t("supaRoleOwner") : (caps.hasManager ? this.t("supaRoleManager") : (caps.hasCustomer ? this.t("supaRoleCustomer") : this.t("noCustomerAccountRegistered"))));
             continueCard.style.display = "block";
             const lbl = document.getElementById("authContinueLabel");
             const badgeEl = document.getElementById("authContinueRoleBadge");
@@ -8625,7 +8657,7 @@
             const registrationMessage = document.getElementById("authCustomerRegistrationMessage");
             if (registrationMessage) {
               registrationMessage.textContent = this.t("noCustomerAccountRegistered");
-              registrationMessage.style.display = (!caps.hasOwner && !caps.hasCustomer) ? "block" : "none";
+              registrationMessage.style.display = (!caps.hasParlourAccess && !caps.hasCustomer) ? "block" : "none";
             }
             if (soBtn) soBtn.textContent = this.t("supaSignOutBtn");
             if (actionsEl) {
@@ -8634,14 +8666,17 @@
               const preferCustomer = lastMode === "customer" && caps.hasCustomer;
               if (preferCustomer) {
                 btns.push(`<button type="button" class="btn btn-primary btn-full" id="authContinueCustomerBtn">${Utils.esc(this.t("continueAsCustomer"))}</button>`);
-                if (caps.hasOwner) {
-                  btns.push(`<button type="button" class="btn btn-secondary btn-full" id="authSwitchOwnerBtn">${Utils.esc(this.t("switchToOwnerMode"))}</button>`);
-                }
+                if (caps.hasOwner) btns.push(`<button type="button" class="btn btn-secondary btn-full" id="authSwitchOwnerBtn">${Utils.esc(this.t("switchToOwnerMode"))}</button>`);
+                if (caps.hasManager) btns.push(`<button type="button" class="btn btn-secondary btn-full" id="authContinueManagerBtn">${Utils.esc(this.t("continueAsManager"))}</button>`);
               } else if (caps.hasOwner) {
                 btns.push(`<button type="button" class="btn btn-primary btn-full" id="authContinueOwnerBtn">${Utils.esc(this.t("continueAsOwner"))}</button>`);
+                if (caps.hasManager) btns.push(`<button type="button" class="btn btn-secondary btn-full" id="authContinueManagerBtn">${Utils.esc(this.t("continueAsManager"))}</button>`);
                 if (caps.hasCustomer) {
                   btns.push(`<button type="button" class="btn btn-secondary btn-full" id="authSwitchCustomerBtn">${Utils.esc(this.t("switchToCustomerMode"))}</button>`);
                 }
+              } else if (caps.hasManager) {
+                btns.push(`<button type="button" class="btn btn-primary btn-full" id="authContinueManagerBtn">${Utils.esc(this.t("continueAsManager"))}</button>`);
+                if (caps.hasCustomer) btns.push(`<button type="button" class="btn btn-secondary btn-full" id="authContinueCustomerBtn">${Utils.esc(this.t("continueAsCustomer"))}</button>`);
               } else if (caps.hasCustomer) {
                 btns.push(`<button type="button" class="btn btn-primary btn-full" id="authContinueCustomerBtn">${Utils.esc(this.t("continueAsCustomer"))}</button>`);
               } else {
@@ -8651,6 +8686,8 @@
               actionsEl.innerHTML = btns.join("");
               const oBtn = document.getElementById("authContinueOwnerBtn") || document.getElementById("authSwitchOwnerBtn");
               if (oBtn) oBtn.addEventListener("click", () => this.enterAuthorizedMode("owner"));
+              const mBtn = document.getElementById("authContinueManagerBtn");
+              if (mBtn) mBtn.addEventListener("click", () => this.enterAuthorizedMode("manager"));
               const cBtn = document.getElementById("authContinueCustomerBtn") || document.getElementById("authSwitchCustomerBtn");
               if (cBtn) cBtn.addEventListener("click", () => this.enterAuthorizedMode("customer"));
               const sBtn = document.getElementById("authSetupCustomerBtn");
@@ -8685,7 +8722,7 @@
         // every auth re-render (language changes, callbacks, and refreshes).
         const activeSession = Boolean(SupabaseService.session?.user?.id);
         const activeCaps = SupabaseService.capabilities || {};
-        const needsCustomerRegistration = activeSession && !activeCaps.hasOwner && !activeCaps.hasCustomer;
+        const needsCustomerRegistration = activeSession && !activeCaps.hasParlourAccess && !activeCaps.hasCustomer;
         const signInFormContent = document.getElementById("authSignInFormContent");
         if (signInFormContent) signInFormContent.style.display = needsCustomerRegistration ? "none" : "";
         const registrationMessage = document.getElementById("authCustomerRegistrationMessage");
@@ -8986,6 +9023,10 @@
                   if (isCurrentAttempt()) this.toast(this.t("signedInAsCustomerToast"));
                   return;
                 }
+                if (role === "owner" && !caps.hasOwner && caps.hasManager) {
+                  await this.enterAuthorizedMode("manager", { skipInitialRefresh: true, isCurrentAttempt });
+                  return;
+                }
                 if (role === "owner") {
                   if (caps.hasOwner) {
                     SupabaseService.lastStatus = { ok: true, key: "signedInAsOwner", message: this.t("signedInAsOwner") };
@@ -9005,6 +9046,10 @@
                   SupabaseService.lastStatus = { ok: true, key: "signedInAsCustomer", message: this.t("signedInAsCustomer") };
                   await this.enterAuthorizedMode("customer", { isCurrentAttempt });
                   if (isCurrentAttempt()) this.toast(this.t("signedInAsCustomerToast"));
+                  return;
+                }
+                if (caps.hasManager && !caps.hasOwner) {
+                  await this.enterAuthorizedMode("manager", { skipInitialRefresh: true, isCurrentAttempt });
                   return;
                 }
                 if (caps.hasOwner) {
@@ -9159,7 +9204,7 @@
         // Switch between authorized organization branches; every RPC still validates access server-side.
         const branchSwitcher = document.getElementById("branchSwitcher");
         if (branchSwitcher) branchSwitcher.addEventListener("click", () => {
-          const branches = Array.isArray(SupabaseService.capabilities?.ownerBranches) ? SupabaseService.capabilities.ownerBranches : [];
+          const branches = Array.isArray(SupabaseService.capabilities?.workspaceBranches) ? SupabaseService.capabilities.workspaceBranches : [];
           if (branches.length < 2) return;
           const existing = document.getElementById("branchPickerOverlay");
           if (existing) existing.remove();
@@ -9459,7 +9504,7 @@
           this.renderCustomerProfile();
           return;
         }
-        if (!SupabaseService.session || !SupabaseService.activeParlourId || !SupabaseService.capabilities?.hasOwner) {
+        if (!SupabaseService.session || !SupabaseService.activeParlourId || !SupabaseService.capabilities?.hasParlourAccess) {
           this.showAuthScreen(this.t("supaNoMemberErr"), false, false);
           return;
         }
@@ -9507,7 +9552,7 @@
         }
         const branchSwitcher = document.getElementById("branchSwitcher");
         if (branchSwitcher) {
-          const branches = Array.isArray(SupabaseService.capabilities?.ownerBranches) ? SupabaseService.capabilities.ownerBranches : [];
+          const branches = Array.isArray(SupabaseService.capabilities?.workspaceBranches) ? SupabaseService.capabilities.workspaceBranches : [];
           const showSwitcher = !isCust && branches.length > 1;
           branchSwitcher.style.display = showSwitcher ? "inline-flex" : "none";
           const activeBranch = branches.find(branch => branch.parlour_id === SupabaseService.activeParlourId) || branches[0];
