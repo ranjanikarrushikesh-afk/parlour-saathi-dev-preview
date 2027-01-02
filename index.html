@@ -182,6 +182,18 @@
       flex-shrink: 0;
     }
 
+    .branch-switcher {
+      width: clamp(104px, 34vw, 190px);
+      max-width: 38vw;
+      min-width: 0;
+      padding: 7px 8px;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-sizing: border-box;
+    }
+
     .lang-pill {
       height: 34px;
       padding: 0 10px;
@@ -2364,7 +2376,7 @@
       </div>
       <div class="header-actions">
         <span class="demo-pill" id="demoModePill">DEMO</span>
-        <select id="branchSwitcher" class="select" aria-label="Select branch" style="display:none;max-width:150px;min-width:105px;padding:7px 8px;font-size:12px;"></select>
+        <select id="branchSwitcher" class="select branch-switcher" aria-label="Select branch" style="display:none;"></select>
         <button class="lang-pill" id="quickLangBtn" type="button" aria-label="Change Language">
           <span id="quickLangLabel">EN</span>
         </button>
@@ -9245,8 +9257,12 @@
           branchSwitcher.setAttribute("aria-label", this.t("branchSwitcherLabel"));
           if (showSwitcher) {
             branchSwitcher.innerHTML = branches.map(branch => {
-              const label = [branch.organization_name, branch.name].filter(Boolean).join(" · ");
-              return `<option value="${Utils.esc(branch.parlour_id)}">${Utils.esc(label || branch.name || "Parlour branch")}</option>`;
+              const organizationName = String(branch.organization_name || "").trim();
+              const branchName = String(branch.name || "").trim();
+              const label = organizationName && branchName && organizationName.toLocaleLowerCase() !== branchName.toLocaleLowerCase()
+                ? `${organizationName} · ${branchName}`
+                : (branchName || organizationName || "Parlour branch");
+              return `<option value="${Utils.esc(branch.parlour_id)}">${Utils.esc(label)}</option>`;
             }).join("");
             branchSwitcher.value = SupabaseService.activeParlourId || branches[0].parlour_id;
           }
