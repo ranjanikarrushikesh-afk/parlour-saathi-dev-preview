@@ -2865,6 +2865,8 @@
         noHistory: "No visits recorded yet.",
         servicesTab: "Services",
         branchSwitcherLabel: "Select branch",
+        selectBranchTitle: "Select a branch",
+        selectBranchDesc: "This account can access multiple branches. Choose a branch to continue.",
         managerSettingsReadOnly: "Your Manager role can manage bookings and services, but only a Branch Owner or Organization Admin can change parlour settings or publish the listing.",
         whatsappTab: "WhatsApp",
         upcomingStat: "Upcoming",
@@ -3309,6 +3311,8 @@
         noHistory: "अजून कोणतीही भेट नोंद नाही.",
         servicesTab: "सेवा",
         branchSwitcherLabel: "शाखा निवडा",
+        selectBranchTitle: "शाखा निवडा",
+        selectBranchDesc: "या खात्याला अनेक शाखांचा प्रवेश आहे. पुढे जाण्यासाठी शाखा निवडा.",
         managerSettingsReadOnly: "Manager भूमिकेतून बुकिंग आणि सेवा व्यवस्थापित करता येतात. पार्लर सेटिंग्ज बदलण्यासाठी किंवा लिस्टिंग प्रकाशित करण्यासाठी Branch Owner किंवा Organization Admin आवश्यक आहे.",
         whatsappTab: "व्हॉट्सॲप",
         upcomingStat: "पुढील",
@@ -3753,6 +3757,8 @@
         noHistory: "अभी कोई विज़िट दर्ज नहीं है।",
         servicesTab: "सेवाएं",
         branchSwitcherLabel: "शाखा चुनें",
+        selectBranchTitle: "शाखा चुनें",
+        selectBranchDesc: "इस खाते को कई शाखाओं का एक्सेस है। आगे बढ़ने के लिए एक शाखा चुनें।",
         managerSettingsReadOnly: "Manager भूमिका से बुकिंग और सेवाएं संभाल सकते हैं। पार्लर सेटिंग्स बदलने या लिस्टिंग प्रकाशित करने के लिए Branch Owner या Organization Admin जरूरी है.",
         whatsappTab: "व्हाट्सएप",
         upcomingStat: "आगामी",
@@ -7647,7 +7653,7 @@
             resolve(branch || null);
           };
           const body = `
-            <div class="small muted mb-3">या खात्याला अनेक शाखांचा प्रवेश आहे. पुढे जाण्यासाठी शाखा निवडा.</div>
+            <div class="small muted mb-3">${Utils.esc(this.t("selectBranchDesc"))}</div>
             <div style="display:grid;gap:10px;">
               ${options.map((branch, index) => `
                 <button type="button" class="btn btn-outline" data-owner-branch-index="${index}" style="display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:14px;height:auto;">
@@ -7659,7 +7665,7 @@
             </div>
           `;
           const footer = `<button type="button" class="btn btn-outline" style="width:100%;" id="ownerBranchCancel">${Utils.esc(this.t("close"))}</button>`;
-          this.openModal("Select a branch / शाखा निवडा", body, footer);
+          this.openModal(this.t("selectBranchTitle"), body, footer);
           document.querySelectorAll("[data-owner-branch-index]").forEach(button => {
             button.addEventListener("click", () => {
               const index = Number(button.getAttribute("data-owner-branch-index"));
