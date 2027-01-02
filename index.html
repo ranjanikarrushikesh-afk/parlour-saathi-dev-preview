@@ -1786,13 +1786,36 @@
     }
 
     /* Phase 2: Role-Based UI Separation & Customer Experience */
-    .app-shell.role-owner .customer-only {
+    .app-shell.role-owner .customer-only,
+    .app-shell.role-manager .customer-only {
       display: none !important;
     }
 
     .app-shell.role-customer .owner-only {
       display: none !important;
     }
+
+    #parlourSubTabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .app-shell.role-manager #ownerBottomNav {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .app-shell.role-manager #parlourSubTabs { grid-template-columns: 1fr; }
+    .app-shell.role-manager #dashboardStats,
+    .app-shell.role-manager #setupChecklistBanner,
+    .app-shell.role-manager #quickActionsHead,
+    .app-shell.role-manager #quickActionsGrid,
+    .app-shell.role-manager #ownerBottomNav [data-nav="customers"],
+    .app-shell.role-manager #parlourSubTabs [data-sub="whatsapp"],
+    .app-shell.role-manager #parlourSubTabs [data-sub="settings"],
+    .app-shell.role-manager #parlourSubTabs [data-sub="team"] {
+      display: none !important;
+    }
+    .manager-only { display: none; }
+    .app-shell.role-manager .manager-only { display: block; }
+    .manager-dashboard-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin:12px 0 18px; }
+    .manager-dashboard-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); padding:14px; box-shadow:var(--shadow-sm); }
+    .manager-dashboard-value { font-size:22px; font-weight:800; color:var(--primary-dark); }
+    .manager-dashboard-label { font-size:11px; color:var(--text-muted); font-weight:600; }
 
     .auth-continue-card {
       display: block;
@@ -2416,6 +2439,7 @@
 
     <!-- MAIN CONTENT -->
     <main class="app-main">
+      <div id="ownerDataStatus" class="owner-data-status" role="status" aria-live="polite"></div>
       <!-- 0A. SESSION CHECKING SCREEN (Phase 1) -->
       <section class="view active" id="view-auth-loading" aria-live="polite">
         <div class="auth-loading-wrap">
@@ -2561,8 +2585,15 @@
 
         <div id="setupChecklistBanner"></div>
         <div class="stats-grid-5" id="dashboardStats"></div>
+        <div class="manager-only" id="managerDashboard">
+          <div class="manager-dashboard-card">
+            <strong id="managerWorkspaceTitle">Manager Workspace</strong>
+            <div class="small muted" id="managerWorkspaceDescription">Daily operations for your assigned parlour.</div>
+          </div>
+          <div class="manager-dashboard-grid" id="managerDashboardStats"></div>
+        </div>
 
-        <div class="section-head">
+        <div class="section-head" id="quickActionsHead">
           <h2 class="section-title" data-i18n="quickActions">Quick Actions</h2>
         </div>
         <div class="quick-grid" id="quickActionsGrid"></div>
@@ -2611,6 +2642,7 @@
           <button type="button" class="seg-btn active" data-sub="services" data-i18n="servicesTab">Services</button>
           <button type="button" class="seg-btn" data-sub="whatsapp" data-i18n="whatsappTab">Receptionist</button>
           <button type="button" class="seg-btn" data-sub="settings" data-i18n="settingsTab">Settings</button>
+          <button type="button" class="seg-btn" data-sub="team" data-i18n="teamTab">Team &amp; Access</button>
         </div>
 
         <!-- Sub-view: Services -->
@@ -2631,6 +2663,10 @@
         <!-- Sub-view: Settings -->
         <div id="sub-settings" style="display:none;">
           <div id="settingsSection"></div>
+        </div>
+        <!-- Sub-view: Team & Access (Owner / Organization Admin only) -->
+        <div id="sub-team" style="display:none;">
+          <div id="teamManagementSection"></div>
         </div>
       </section>
 
@@ -3161,6 +3197,7 @@
         custModeCardDescReady: "Your personal Customer profile is ready. Switch anytime without signing out.",
         custModeCardDescIncomplete: "Complete your personal name and mobile number to unlock Customer Mode with this same account.",
         settingsTab: "Settings",
+        teamTab: "Team & Access",
         servicesPricing: "Services & Pricing",
         addService: "Add Service",
         editService: "Edit Service",
@@ -3608,6 +3645,7 @@
         custModeCardDescReady: "तुमचे वैयक्तिक ग्राहक प्रोफाइल तयार आहे. लॉगआउट न करता कधीही मोड बदला.",
         custModeCardDescIncomplete: "याच खात्यातून ग्राहक मोड वापरण्यासाठी तुमचे वैयक्तिक नाव आणि मोबाईल नंबर पूर्ण करा.",
         settingsTab: "सेटिंग्ज",
+        teamTab: "टीम आणि प्रवेश",
         servicesPricing: "सेवा आणि दर",
         addService: "नवीन सेवा",
         editService: "सेवा बदला",
@@ -4055,6 +4093,7 @@
         custModeCardDescReady: "आपकी व्यक्तिगत ग्राहक प्रोफ़ाइल तैयार है। बिना लॉगआउट कभी भी स्विच करें।",
         custModeCardDescIncomplete: "इसी खाते से ग्राहक मोड खोलने के लिए अपना व्यक्तिगत नाम और मोबाइल नंबर पूरा करें।",
         settingsTab: "सेटिंग्स",
+        teamTab: "टीम और पहुंच",
         servicesPricing: "सेवाएं और दाम",
         addService: "नई सेवा",
         editService: "सेवा बदलें",
@@ -5769,8 +5808,11 @@
       // and appointment_services (appointment_id, service_id, service_price, duration_minutes).
       async pullOwnerData(parlourId) {
         if(!this.client||!parlourId)throw new Error("Missing parlour connection.");
-        const {data,error}=await this.withTimeout(this.client.rpc("get_owner_parlour_data",{p_parlour_id:parlourId}),this.AUTH_TIMEOUT_MS,"getOwnerParlourData");
-        if(error)throw new Error(`get_owner_parlour_data: ${error.message}`);
+        const isManager = String(this.activeMemberRole || "").toLowerCase() === "manager";
+        const rpcName = isManager ? "get_manager_parlour_data" : "get_owner_parlour_data";
+        const operation = isManager ? "getManagerParlourData" : "getOwnerParlourData";
+        const {data,error}=await this.withTimeout(this.client.rpc(rpcName,{p_parlour_id:parlourId}),this.AUTH_TIMEOUT_MS,operation);
+        if(error)throw new Error(rpcName + ": " + error.message);
         if(!data||typeof data!=="object")throw new Error("Owner dashboard returned an invalid response.");
         return {
           parlour:data.parlour||null,
@@ -5965,6 +6007,38 @@
         const {data,error}=await this.withTimeout(this.client.rpc("delete_owner_service",{p_parlour_id:parlourId,p_service_id:id}),this.AUTH_TIMEOUT_MS,"deleteOwnerService");
         if(error)throw new Error(`delete_owner_service: ${error.message}`);
         if(!data||(data.deleted!==true&&data.deactivated!==true))throw new Error("Service removal was not confirmed.");return data;
+      },
+
+      async getOwnerTeamMembers(parlourId) {
+        if(!this.client||!parlourId)throw new Error("Missing parlour connection.");
+        const {data,error}=await this.withTimeout(this.client.rpc("get_owner_team_members",{p_parlour_id:parlourId}),this.AUTH_TIMEOUT_MS,"getOwnerTeamMembers");
+        if(error)throw new Error("get_owner_team_members: "+error.message);
+        if(!data||!Array.isArray(data.members)||!Array.isArray(data.invites))throw new Error("Team roster response is invalid.");
+        return data;
+      },
+      async inviteBranchMember(parlourId,email,role="manager") {
+        const {data,error}=await this.withTimeout(this.client.rpc("invite_branch_member",{p_parlour_id:parlourId,p_email:String(email||"").trim(),p_role:role}),this.AUTH_TIMEOUT_MS,"inviteBranchMember");
+        if(error)throw new Error("invite_branch_member: "+error.message);
+        if(!data?.ok||!["added","pending"].includes(data.status))throw new Error("The team invitation was not confirmed.");
+        return data;
+      },
+      async deactivateBranchMember(parlourId,userId) {
+        const {data,error}=await this.withTimeout(this.client.rpc("deactivate_branch_member",{p_parlour_id:parlourId,p_user_id:userId}),this.AUTH_TIMEOUT_MS,"deactivateBranchMember");
+        if(error)throw new Error("deactivate_branch_member: "+error.message);
+        if(!data?.ok||data.deactivated!==true)throw new Error("Member deactivation was not confirmed.");
+        return data;
+      },
+      async reactivateBranchMember(parlourId,userId) {
+        const {data,error}=await this.withTimeout(this.client.rpc("reactivate_branch_member",{p_parlour_id:parlourId,p_user_id:userId}),this.AUTH_TIMEOUT_MS,"reactivateBranchMember");
+        if(error)throw new Error("reactivate_branch_member: "+error.message);
+        if(!data?.ok||data.reactivated!==true)throw new Error("Member reactivation was not confirmed.");
+        return data;
+      },
+      async revokeBranchMemberInvite(parlourId,inviteId) {
+        const {data,error}=await this.withTimeout(this.client.rpc("revoke_branch_member_invite",{p_parlour_id:parlourId,p_invite_id:inviteId}),this.AUTH_TIMEOUT_MS,"revokeBranchMemberInvite");
+        if(error)throw new Error("revoke_branch_member_invite: "+error.message);
+        if(!data?.ok||data.revoked!==true)throw new Error("Invitation revocation was not confirmed.");
+        return data;
       },
 
       async upsertCustomer(parlourId,cus) {
@@ -6391,6 +6465,9 @@
       customerRadiusKm: null,
       customerLastError: "",
       ownerAppointmentsRefreshing: false,
+      ownerDataLoading: false,
+      ownerDataError: "",
+      _ownerRefreshSeq: 0,
       _ownerRefreshQueued: false,
       _authSubmitting: false,
       _authAttemptId: 0,
@@ -6908,11 +6985,6 @@
           this._deferredInstallPrompt = e;
           if (this.activeParlourSub === "settings") this.renderSettingsSection();
         });
-        try {
-          if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
-            navigator.serviceWorker.register("./parlour_saathi_sw_v15.js").catch((err) => { console.warn("[SW v15] Registration failed:", err?.message || err); });
-          }
-        } catch {}
 
         this.mountStaticIcons();
         this.bindGlobalEvents();
@@ -7083,7 +7155,6 @@
         const defaultTemplates = (typeof createSeedData === "function")
           ? (createSeedData().whatsappConfig || {})
           : {};
-        this.ownerAppointmentsRefreshing = false;
         this.state = {
           schemaVersion: 2,
           parlourId: String(parlourId || "").trim(),
@@ -7461,12 +7532,6 @@
       },
 
       async refreshOwnerAppointments() {
-        if (this.ownerAppointmentsRefreshing) {
-          // A branch switch can happen while the previous branch is still loading.
-          // Queue one fresh pull so the newly selected branch is never left stale/blank.
-          this._ownerRefreshQueued = true;
-          return;
-        }
         if (this.isCustomerMode()) return;
         if (
           !SupabaseService.client ||
@@ -7477,13 +7542,17 @@
           return;
         }
         const pid = SupabaseService.activeParlourId;
+        const refreshSeq = ++this._ownerRefreshSeq;
         this.ensureOwnerStateScopedToParlour(pid);
         this.ownerAppointmentsRefreshing = true;
+        this.ownerDataLoading = true;
+        this.ownerDataError = "";
+        this.renderOwnerDataStatus();
         try {
           const pullStamp = this.serviceRuntime().seq;
           const remote = await SupabaseService.pullOwnerData(pid);
-          // Guard against role switch or sign-out while request was in flight
-          if (this.isCustomerMode() || SupabaseService.activeParlourId !== pid) return;
+          // Only the newest request for the selected branch may update the UI.
+          if (refreshSeq !== this._ownerRefreshSeq || this.isCustomerMode() || SupabaseService.activeParlourId !== pid) return;
 
           const rLoaded = remote?.loaded || { parlour: true, businessHours: true, services: true, customers: true, appointments: true, appointmentServices: true };
           const remoteCustomers = rLoaded.customers && Array.isArray(remote?.customers) ? remote.customers : [];
@@ -7647,15 +7716,40 @@
             this.renderSettingsSection();
           }
         } catch (err) {
-          // Non-destructive: preserve existing local appointments on refresh failure
+          if (refreshSeq === this._ownerRefreshSeq && SupabaseService.activeParlourId === pid) {
+            this.ownerDataError = err?.message || String(err);
+            this.toast("Could not load this parlour's data. " + this.ownerDataError);
+            this.renderOwnerDataStatus();
+          }
           console.warn("Owner appointment refresh failed:", err?.message || err);
         } finally {
-          this.ownerAppointmentsRefreshing = false;
-          if (this._ownerRefreshQueued) {
-            this._ownerRefreshQueued = false;
-            Promise.resolve().then(() => this.refreshOwnerAppointments());
+          if (refreshSeq === this._ownerRefreshSeq) {
+            this.ownerAppointmentsRefreshing = false;
+            this.ownerDataLoading = false;
+            this.renderOwnerDataStatus();
           }
         }
+      },
+
+      renderOwnerDataStatus() {
+        const el = document.getElementById("ownerDataStatus");
+        if (!el) return;
+        const active = !this.isCustomerMode() && (this.ownerDataLoading || Boolean(this.ownerDataError));
+        el.classList.toggle("show", active);
+        el.classList.toggle("error", Boolean(this.ownerDataError));
+        if (!active) { el.innerHTML = ""; return; }
+        const lang = this.state?.language || "en";
+        const messages = {
+          en: { loading: "Loading this parlour's data… Please wait. Do not save settings until loading finishes.", error: "This parlour's data could not be loaded. Your saved database records have not been deleted. Check your connection and retry.", retry: "Retry loading" },
+          mr: { loading: "या पार्लरचा डेटा लोड होत आहे… कृपया थांबा. लोड पूर्ण होईपर्यंत Settings सेव्ह करू नका.", error: "या पार्लरचा डेटा लोड झाला नाही. डेटाबेसमधील नोंदी delete झालेल्या नाहीत. कनेक्शन तपासून पुन्हा प्रयत्न करा.", retry: "पुन्हा लोड करा" },
+          hi: { loading: "इस पार्लर का डेटा लोड हो रहा है… कृपया प्रतीक्षा करें। लोड पूरा होने तक Settings सेव न करें।", error: "इस पार्लर का डेटा लोड नहीं हो सका। डेटाबेस रिकॉर्ड हटाए नहीं गए हैं। कनेक्शन जांचकर फिर प्रयास करें।", retry: "फिर से लोड करें" }
+        };
+        const msg = messages[lang] || messages.en;
+        el.innerHTML = this.ownerDataLoading
+          ? "<div>" + Utils.esc(msg.loading) + "</div>"
+          : "<div>" + Utils.esc(msg.error) + "<div class='small' style='margin-top:5px;'>" + Utils.esc(this.ownerDataError) + "</div><button type='button' id='ownerDataRetryBtn'>" + Utils.esc(msg.retry) + "</button></div>";
+        const retry = document.getElementById("ownerDataRetryBtn");
+        if (retry) retry.addEventListener("click", () => this.refreshOwnerAppointments());
       },
 
       formatAuthError(err) {
@@ -7689,20 +7783,31 @@
             this.closeModal();
             resolve(branch || null);
           };
+          const lang = this.state?.language || "en";
+          const workspaceCopy = {
+            en: { title: "Choose a workspace", owner: "Owner Workspace", manager: "Manager Workspace", desc: "Choose the parlour and role you want to work in." },
+            mr: { title: "कार्य क्षेत्र निवडा", owner: "मालक कार्यक्षेत्र", manager: "व्यवस्थापक कार्यक्षेत्र", desc: "तुम्हाला ज्या पार्लरमध्ये काम करायचे आहे ते कार्यक्षेत्र निवडा." },
+            hi: { title: "कार्य क्षेत्र चुनें", owner: "मालिक कार्यक्षेत्र", manager: "मैनेजर कार्यक्षेत्र", desc: "जिस पार्लर में काम करना है, उसका कार्यक्षेत्र चुनें।" }
+          };
+          const copy = workspaceCopy[lang] || workspaceCopy.en;
           const body = `
-            <div class="small muted mb-3">${Utils.esc(this.t("selectBranchDesc"))}</div>
+            <div class="small muted mb-3">${Utils.esc(copy.desc)}</div>
             <div style="display:grid;gap:10px;">
-              ${options.map((branch, index) => `
-                <button type="button" class="btn btn-outline" data-owner-branch-index="${index}" style="display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:14px;height:auto;">
-                  <strong>${Utils.esc(branch.name || "Parlour branch")}</strong>
-                  <span class="small muted">${Utils.esc(branch.organization_name || "Independent branch")} · ${Utils.esc(String(branch.display_role || branch.role || "").replace(/_/g, " "))}</span>
-                  <span class="small muted">${Utils.esc(branch.status || "draft")}</span>
-                </button>
-              `).join("")}
+              ${options.map((branch, index) => {
+                const role = String(branch.display_role || branch.role || "").toLowerCase().replace(/[ -]+/g, "_");
+                const workspace = ["manager","receptionist","staff"].includes(role) ? copy.manager : copy.owner;
+                return `
+                  <button type="button" class="btn btn-outline" data-owner-branch-index="${index}" style="display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:14px;height:auto;">
+                    <strong>${Utils.esc(branch.name || "Parlour branch")}</strong>
+                    <span class="small muted">${Utils.esc(workspace)} · ${Utils.esc(branch.organization_name || "Independent parlour")}</span>
+                    <span class="small muted">${Utils.esc(branch.status || "draft")}</span>
+                  </button>
+                `;
+              }).join("")}
             </div>
           `;
           const footer = `<button type="button" class="btn btn-outline" style="width:100%;" id="ownerBranchCancel">${Utils.esc(this.t("close"))}</button>`;
-          this.openModal(this.t("selectBranchTitle"), body, footer);
+          this.openModal(copy.title, body, footer);
           document.querySelectorAll("[data-owner-branch-index]").forEach(button => {
             button.addEventListener("click", () => {
               const index = Number(button.getAttribute("data-owner-branch-index"));
@@ -8364,6 +8469,7 @@
 
       enterAuthenticatedApp(targetNav = null) {
         const isCust = this.isCustomerMode();
+        const isManager = !isCust && String(SupabaseService.activeMemberRole || "").toLowerCase() === "manager";
         if (!isCust && (!SupabaseService.session || !SupabaseService.activeParlourId || !SupabaseService.capabilities?.hasOwner)) {
           this.showAuthScreen(this.t("supaNoMemberErr"), false, false);
           return;
@@ -8378,11 +8484,14 @@
           shell.classList.remove("auth-gated");
           shell.classList.toggle("role-customer", isCust);
           shell.classList.toggle("role-owner", !isCust);
+          shell.classList.toggle("role-manager", isManager);
         }
         const ownerTabs = ["home", "bookings", "customers", "parlour"];
+        const managerTabs = ["home", "bookings", "parlour"];
         const custTabs = ["cust-explore", "cust-search", "cust-bookings", "cust-profile"];
-        const allowed = isCust ? custTabs : ownerTabs;
+        const allowed = isCust ? custTabs : (isManager ? managerTabs : ownerTabs);
         const defaultNav = isCust ? "cust-explore" : "home";
+        if (isManager) this.activeParlourSub = "services";
         const nextNav = (targetNav && allowed.includes(targetNav)) ? targetNav : defaultNav;
         this.activeNav = nextNav;
         document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
@@ -8394,6 +8503,7 @@
         const fab = document.getElementById("fabNewBooking");
         if (fab) fab.classList.toggle("hidden", isCust || nextNav === "parlour");
         this.renderAll();
+        this.renderOwnerDataStatus();
         window.scrollTo({ top: 0, behavior: "auto" });
       },
 
@@ -9061,9 +9171,10 @@
           sheet.setAttribute("role", "dialog");
           sheet.setAttribute("aria-modal", "true");
           const heading = document.createElement("h2");
-          heading.textContent = this.t("selectBranchTitle");
+          const lang = this.state?.language || "en";
+          heading.textContent = ({ en: "Choose a workspace", mr: "कार्य क्षेत्र निवडा", hi: "कार्य क्षेत्र चुनें" }[lang] || "Choose a workspace");
           const description = document.createElement("p");
-          description.textContent = this.t("selectBranchDesc");
+          description.textContent = ({ en: "Each parlour opens separately with the permissions assigned to your account.", mr: "प्रत्येक पार्लर तुमच्या खात्याला दिलेल्या अधिकारांनुसार स्वतंत्र उघडेल.", hi: "हर पार्लर आपके खाते को दी गई अनुमति के अनुसार अलग खुलेगा।" }[lang] || "Each parlour opens separately with the permissions assigned to your account.");
           const list = document.createElement("div");
           list.className = "branch-picker-list";
           branches.forEach(branch => {
@@ -9079,7 +9190,13 @@
               mr: { manager: "व्यवस्थापक", owner: "शाखा मालक", branch_owner: "शाखा मालक", org_owner: "संस्था मालक", organization_owner: "संस्था मालक", org_admin: "संस्था प्रशासक", organization_admin: "संस्था प्रशासक" },
               hi: { manager: "प्रबंधक", owner: "शाखा मालिक", branch_owner: "शाखा मालिक", org_owner: "संगठन मालिक", organization_owner: "संगठन मालिक", org_admin: "संगठन प्रशासक", organization_admin: "संगठन प्रशासक" }
             };
-            role.textContent = roleLabels[this.state.language]?.[roleKey] || String(branch.role || "");
+            const workspaceRole = ["manager","receptionist","staff"].includes(roleKey) ? "manager" : "owner";
+            const workspaceLabels = {
+              en: { owner: "Owner Workspace", manager: "Manager Workspace" },
+              mr: { owner: "मालक कार्यक्षेत्र", manager: "व्यवस्थापक कार्यक्षेत्र" },
+              hi: { owner: "मालिक कार्यक्षेत्र", manager: "मैनेजर कार्यक्षेत्र" }
+            };
+            role.textContent = workspaceLabels[this.state.language]?.[workspaceRole] || workspaceLabels.en[workspaceRole];
             name.className = "branch-picker-name";
             name.textContent = branchName;
             const meta = document.createElement("span");
@@ -9098,11 +9215,15 @@
               SupabaseService.activeParlourId = branch.parlour_id;
               SupabaseService.activeMemberRole = branch.role;
               SupabaseService.saveConfig({ ...SupabaseService.loadConfig(), ownerParlourId: branch.parlour_id });
+              this._ownerRefreshSeq++;
+              this.ownerAppointmentsRefreshing = false;
+              this.ownerDataLoading = true;
+              this.ownerDataError = "";
               this.ensureOwnerStateScopedToParlour(branch.parlour_id);
               SupabaseService.setActiveMode("owner");
-              this.renderHeader();
+              this.enterAuthenticatedApp("home");
+              this.renderOwnerDataStatus();
               await this.refreshOwnerAppointments();
-              this.renderAll();
             });
             list.appendChild(item);
           });
@@ -9253,9 +9374,11 @@
 
       switchNav(nav) {
         const isCust = this.isCustomerMode();
+        const isManager = !isCust && String(SupabaseService.activeMemberRole || "").toLowerCase() === "manager";
         const ownerTabs = ["home", "bookings", "customers", "parlour"];
+        const managerTabs = ["home", "bookings", "parlour"];
         const custTabs = ["cust-explore", "cust-search", "cust-bookings", "cust-profile"];
-        const allowed = isCust ? custTabs : ownerTabs;
+        const allowed = isCust ? custTabs : (isManager ? managerTabs : ownerTabs);
         const safeNav = allowed.includes(nav) ? nav : (isCust ? "cust-explore" : "home");
         this.activeNav = safeNav;
         document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
@@ -9274,15 +9397,19 @@
       },
 
       switchParlourSub(sub) {
+        const isManager = String(SupabaseService.activeMemberRole || "").toLowerCase() === "manager";
+        if (isManager && sub !== "services") sub = "services";
         this.activeParlourSub = sub;
         document.querySelectorAll("#parlourSubTabs .seg-btn").forEach(b => {
           b.classList.toggle("active", b.dataset.sub === sub);
         });
-        ["services", "whatsapp", "settings"].forEach(id => {
-          document.getElementById(`sub-${id}`).style.display = id === sub ? "block" : "none";
+        ["services", "whatsapp", "settings", "team"].forEach(id => {
+          const subEl = document.getElementById(`sub-${id}`);
+          if (subEl) subEl.style.display = id === sub ? "block" : "none";
         });
         if (sub === "services") this.renderServices();
         if (sub === "whatsapp") this.renderWhatsAppSection();
+        if (sub === "team") this.renderTeamManagement();
         if (sub === "settings") {
           this._publishUi = null; // re-check listing status each time Settings is opened
           this.renderSettingsSection();
@@ -9337,11 +9464,36 @@
           return;
         }
         this.renderDashboard();
+        if (String(SupabaseService.activeMemberRole || "").toLowerCase() === "manager") this.renderManagerDashboard();
         this.renderBookings();
-        this.renderCustomers();
+        if (String(SupabaseService.activeMemberRole || "").toLowerCase() !== "manager") this.renderCustomers();
         this.renderServices();
-        if (this.activeParlourSub === "whatsapp") this.renderWhatsAppSection();
-        if (this.activeParlourSub === "settings") this.renderSettingsSection();
+        if (this.activeParlourSub === "whatsapp" && String(SupabaseService.activeMemberRole || "").toLowerCase() !== "manager") this.renderWhatsAppSection();
+        if (this.activeParlourSub === "settings" && String(SupabaseService.activeMemberRole || "").toLowerCase() !== "manager") this.renderSettingsSection();
+        if (this.activeParlourSub === "team") this.renderTeamManagement();
+      },
+
+      renderManagerDashboard() {
+        const statsEl = document.getElementById("managerDashboardStats");
+        const titleEl = document.getElementById("managerWorkspaceTitle");
+        const descEl = document.getElementById("managerWorkspaceDescription");
+        if (!statsEl) return;
+        const lang = this.state?.language || "en";
+        const copy = {
+          en: { title: "Manager Workspace", desc: "Daily operations for your assigned parlour.", today: "Today's bookings", pending: "Pending", confirmed: "Confirmed" },
+          mr: { title: "व्यवस्थापक कार्यक्षेत्र", desc: "तुम्हाला नेमून दिलेल्या पार्लरचे रोजचे काम.", today: "आजच्या बुकिंग्स", pending: "प्रलंबित", confirmed: "निश्चित" },
+          hi: { title: "मैनेजर कार्यक्षेत्र", desc: "आपको सौंपे गए पार्लर का दैनिक काम।", today: "आज की बुकिंग", pending: "लंबित", confirmed: "पुष्ट" }
+        };
+        const t = copy[lang] || copy.en;
+        if (titleEl) titleEl.textContent = t.title;
+        if (descEl) descEl.textContent = t.desc;
+        const today = this.getIndiaNowParts().date;
+        const appointments = Array.isArray(this.state?.appointments) ? this.state.appointments : [];
+        const todays = appointments.filter(a => String(a?.date || "").slice(0,10) === today && String(a?.status || "").toLowerCase() !== "cancelled");
+        const pending = todays.filter(a => String(a?.status || "").toLowerCase() === "pending").length;
+        const confirmed = todays.filter(a => String(a?.status || "").toLowerCase() === "confirmed").length;
+        statsEl.innerHTML = [[todays.length,t.today],[pending,t.pending],[confirmed,t.confirmed]]
+          .map(item => "<div class='manager-dashboard-card'><div class='manager-dashboard-value'>" + Number(item[0]) + "</div><div class='manager-dashboard-label'>" + Utils.esc(item[1]) + "</div></div>").join("");
       },
 
       renderHeader() {
@@ -9358,11 +9510,23 @@
           const branches = Array.isArray(SupabaseService.capabilities?.ownerBranches) ? SupabaseService.capabilities.ownerBranches : [];
           const showSwitcher = !isCust && branches.length > 1;
           branchSwitcher.style.display = showSwitcher ? "inline-flex" : "none";
-          branchSwitcher.setAttribute("aria-label", this.t("branchSwitcherLabel"));
           const activeBranch = branches.find(branch => branch.parlour_id === SupabaseService.activeParlourId) || branches[0];
+          const lang = this.state?.language || "en";
+          const role = String(activeBranch?.role || "").toLowerCase();
+          const roleLabel = role === "manager"
+            ? ({ en: "Manager", mr: "व्यवस्थापक", hi: "प्रबंधक" }[lang] || "Manager")
+            : ({ en: "Owner", mr: "मालक", hi: "मालिक" }[lang] || "Owner");
+          branchSwitcher.setAttribute("aria-label", lang === "mr" ? "कार्य क्षेत्र बदला" : lang === "hi" ? "कार्य क्षेत्र बदलें" : "Switch workspace");
           const branchText = document.getElementById("branchSwitcherText");
-          if (branchText && activeBranch) branchText.textContent = String(activeBranch.name || activeBranch.organization_name || this.t("branchSwitcherLabel"));
+          if (branchText && activeBranch) branchText.textContent = String(activeBranch.name || activeBranch.organization_name || this.t("branchSwitcherLabel")) + " · " + roleLabel;
         }
+        const shell = document.getElementById("appShell");
+        const isManager = !isCust && String(SupabaseService.activeMemberRole || "").toLowerCase() === "manager";
+        if (shell) shell.classList.toggle("role-manager", isManager);
+        const servicesNavLabel = document.querySelector('#ownerBottomNav [data-nav="parlour"] [data-i18n="navParlour"]');
+        if (servicesNavLabel) servicesNavLabel.textContent = isManager
+          ? ({ en: "Services", mr: "सेवा", hi: "सेवाएँ" }[this.state?.language || "en"] || "Services")
+          : this.t("navParlour");
         if (isCust) {
           if (logoEl) logoEl.innerHTML = Icons.logo;
           document.getElementById("headerParlourName").textContent = "Parlour Saathi";
@@ -9380,7 +9544,9 @@
         document.getElementById("heroGreeting").textContent = this.t("greeting");
         const _heroOwnerLabel = String(s.ownerName || "").trim();
         const _heroParlourLabel = String(s.parlourName || "").trim();
-        document.getElementById("heroOwnerName").textContent = _heroOwnerLabel || _heroParlourLabel || "Parlour Saathi";
+        const isManagerWorkspace = String(SupabaseService.activeMemberRole || "").toLowerCase() === "manager";
+        const managerHeroLabel = ({ en: "Manager Workspace", mr: "व्यवस्थापक कार्यक्षेत्र", hi: "मैनेजर कार्यक्षेत्र" }[this.state?.language || "en"] || "Manager Workspace");
+        document.getElementById("heroOwnerName").textContent = isManagerWorkspace ? managerHeroLabel : (_heroOwnerLabel || _heroParlourLabel || "Parlour Saathi");
         const _heroParlourEl = document.getElementById("heroParlourName");
         if (_heroParlourEl) {
           _heroParlourEl.textContent = "";
@@ -13308,6 +13474,100 @@
 
         document.getElementById("waModalCopyBtn").addEventListener("click", () => {
           Utils.copyText(msgEl.value).then(() => this.toast(this.t("waCopied")));
+        });
+      },
+
+      /* --------------------------------------------------------
+         TEAM & ACCESS — OWNER / ORGANIZATION ADMIN ONLY
+         -------------------------------------------------------- */
+      teamCopy() {
+        const lang = this.state?.language || "en";
+        const copy = {
+          en: { title:"Team & Access",desc:"Give trusted people access to this parlour. Managers can handle bookings and services; they cannot change business settings or publish the listing.",add:"Add Manager",loading:"Loading team…",retry:"Retry",members:"Team members",invites:"Invitations",empty:"No team members yet.",noInvites:"No pending invitations.",owner:"Owner",manager:"Manager",active:"Active",inactive:"Inactive",email:"Email address",role:"Role",cancel:"Cancel",create:"Create invite",inviteTitle:"Add a Manager",inviteHelp:"If this email already has a Parlour Saathi account, access is added now. Otherwise, the invitation stays pending and activates when they sign up with this exact email. This does not send an email; you can copy a sign-up message from Pending Invitations.",copyInvite:"Copy sign-up message",added:"Manager access added.",pending:"Invitation created. Ask them to sign up using this exact email.",deactivate:"Deactivate",reactivate:"Reactivate",revoke:"Revoke invite",confirmDeactivate:"Deactivate this Manager's access?",confirmRevoke:"Revoke this pending invitation?",noPermission:"Only the Branch Owner or Organization Admin can manage team access.",failed:"Could not load the team." },
+          mr: { title:"टीम आणि प्रवेश",desc:"विश्वासू व्यक्तींना या पार्लरचा प्रवेश द्या. व्यवस्थापक बुकिंग आणि सेवा हाताळू शकतात; व्यवसाय सेटिंग्ज किंवा लिस्टिंग प्रकाशित करू शकत नाहीत.",add:"व्यवस्थापक जोडा",loading:"टीम लोड होत आहे…",retry:"पुन्हा प्रयत्न",members:"टीम सदस्य",invites:"आमंत्रणे",empty:"अजून टीम सदस्य नाहीत.",noInvites:"प्रलंबित आमंत्रणे नाहीत.",owner:"मालक",manager:"व्यवस्थापक",active:"सक्रिय",inactive:"निष्क्रिय",email:"ईमेल पत्ता",role:"भूमिका",cancel:"रद्द करा",create:"आमंत्रण तयार करा",inviteTitle:"व्यवस्थापक जोडा",inviteHelp:"या ईमेलवर आधीपासून Parlour Saathi खाते असल्यास प्रवेश लगेच दिला जाईल. अन्यथा, याच ईमेलने खाते तयार केल्यावर आमंत्रण सक्रिय होईल. ईमेल आपोआप पाठवला जात नाही; Pending Invitations मधून साइन-अप संदेश कॉपी करून शेअर करा.",copyInvite:"साइन-अप संदेश कॉपी करा",added:"व्यवस्थापकाला प्रवेश दिला.",pending:"आमंत्रण तयार झाले. त्यांना याच ईमेलने खाते तयार करायला सांगा.",deactivate:"प्रवेश बंद करा",reactivate:"पुन्हा सक्रिय करा",revoke:"आमंत्रण रद्द करा",confirmDeactivate:"या व्यवस्थापकाचा प्रवेश बंद करायचा?",confirmRevoke:"हे प्रलंबित आमंत्रण रद्द करायचे?",noPermission:"फक्त शाखा मालक किंवा संस्था प्रशासक टीम प्रवेश व्यवस्थापित करू शकतात.",failed:"टीम लोड करता आली नाही." },
+          hi: { title:"टीम और पहुंच",desc:"भरोसेमंद लोगों को इस पार्लर का access दें। मैनेजर बुकिंग और सेवाएँ संभाल सकते हैं; वे business settings नहीं बदल सकते और listing publish नहीं कर सकते।",add:"मैनेजर जोड़ें",loading:"टीम लोड हो रही है…",retry:"फिर प्रयास",members:"टीम सदस्य",invites:"निमंत्रण",empty:"अभी कोई टीम सदस्य नहीं है।",noInvites:"कोई लंबित निमंत्रण नहीं है।",owner:"मालिक",manager:"मैनेजर",active:"सक्रिय",inactive:"निष्क्रिय",email:"ईमेल पता",role:"भूमिका",cancel:"रद्द करें",create:"निमंत्रण बनाएँ",inviteTitle:"मैनेजर जोड़ें",inviteHelp:"यदि इस ईमेल पर Parlour Saathi खाता है, तो access तुरंत जुड़ जाएगा। अन्यथा, इसी ईमेल से साइन अप करने पर निमंत्रण सक्रिय होगा। ईमेल अपने आप नहीं भेजा जाता; Pending Invitations से साइन-अप संदेश कॉपी करके साझा करें।",copyInvite:"साइन-अप संदेश कॉपी करें",added:"मैनेजर access जोड़ दिया गया।",pending:"निमंत्रण बन गया। उन्हें इसी ईमेल से खाता बनाने को कहें।",deactivate:"पहुंच बंद करें",reactivate:"फिर सक्रिय करें",revoke:"निमंत्रण रद्द करें",confirmDeactivate:"इस मैनेजर की पहुंच बंद करें?",confirmRevoke:"यह लंबित निमंत्रण रद्द करें?",noPermission:"केवल शाखा मालिक या संगठन प्रशासक टीम access संभाल सकते हैं।",failed:"टीम लोड नहीं हो सकी।" }
+        };
+        return copy[lang] || copy.en;
+      },
+
+      async renderTeamManagement() {
+        const el = document.getElementById("teamManagementSection");
+        if (!el) return;
+        const role = String(SupabaseService.activeMemberRole || "").toLowerCase();
+        const copy = this.teamCopy();
+        if (!["owner","org_admin"].includes(role)) {
+          el.innerHTML = "<div class='alert-box alert-danger'>" + Utils.esc(copy.noPermission) + "</div>";
+          return;
+        }
+        const pid = SupabaseService.activeParlourId;
+        el.innerHTML = "<div class='card'><div class='small muted'>" + Utils.esc(copy.loading) + "</div></div>";
+        try {
+          const data = await SupabaseService.getOwnerTeamMembers(pid);
+          if (pid !== SupabaseService.activeParlourId || this.activeParlourSub !== "team") return;
+          const members = Array.isArray(data.members) ? data.members : [];
+          const invites = (Array.isArray(data.invites) ? data.invites : []).filter(x => x.status === "pending");
+          const memberCards = members.map(m => {
+            const isOwner = m.role === "owner";
+            const title = m.full_name || m.email || "Team member";
+            const meta = [m.email,m.phone].filter(Boolean).join(" · ");
+            const status = m.is_active ? copy.active : copy.inactive;
+            const roleLabel = isOwner ? copy.owner : (m.role === "manager" ? copy.manager : String(m.role || ""));
+            const actions = isOwner ? "" : (m.is_active
+              ? "<button type='button' class='btn btn-outline btn-sm' data-team-deactivate='" + Utils.esc(m.user_id) + "'>" + Utils.esc(copy.deactivate) + "</button>"
+              : "<button type='button' class='btn btn-primary btn-sm' data-team-reactivate='" + Utils.esc(m.user_id) + "'>" + Utils.esc(copy.reactivate) + "</button>");
+            return "<article class='manager-dashboard-card' style='margin-bottom:10px;'><div style='display:flex;justify-content:space-between;gap:10px;align-items:flex-start;'><div style='min-width:0;'><strong>" + Utils.esc(title) + "</strong><div class='small muted' style='overflow-wrap:anywhere;'>" + Utils.esc(meta) + "</div></div><span class='badge " + (m.is_active ? "badge-completed" : "badge-expired") + "'>" + Utils.esc(status) + "</span></div><div class='small muted' style='margin:8px 0 10px;'>" + Utils.esc(roleLabel) + "</div>" + actions + "</article>";
+          }).join("");
+          const inviteCards = invites.map(inv => "<article class='manager-dashboard-card' style='margin-bottom:8px;'><strong>" + Utils.esc(inv.email) + "</strong><div class='small muted'>" + Utils.esc(copy.manager) + " · " + Utils.esc(copy.invites) + "</div><div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;'><button type='button' class='btn btn-outline btn-sm' data-team-copy='" + Utils.esc(inv.email) + "'>" + Utils.esc(copy.copyInvite) + "</button><button type='button' class='btn btn-outline btn-sm' data-team-revoke='" + Utils.esc(inv.id) + "'>" + Utils.esc(copy.revoke) + "</button></div></article>").join("");
+          el.innerHTML = "<div class='section-head'><div><h2 class='section-title'>" + Utils.esc(copy.title) + "</h2><div class='small muted'>" + Utils.esc(copy.desc) + "</div></div><button type='button' class='btn btn-primary btn-sm' id='teamInviteBtn'>" + Utils.esc(copy.add) + "</button></div><h3 class='section-title'>" + Utils.esc(copy.members) + "</h3>" + (memberCards || "<div class='card small muted'>" + Utils.esc(copy.empty) + "</div>") + "<h3 class='section-title mt-3'>" + Utils.esc(copy.invites) + "</h3>" + (inviteCards || "<div class='small muted'>" + Utils.esc(copy.noInvites) + "</div>");
+          document.getElementById("teamInviteBtn")?.addEventListener("click", () => this.openTeamInviteModal());
+          el.querySelectorAll("[data-team-deactivate]").forEach(btn => btn.addEventListener("click", () => {
+            const userId = btn.getAttribute("data-team-deactivate");
+            this.openConfirmModal(copy.title, copy.confirmDeactivate, copy.deactivate, async () => {
+              try { await SupabaseService.deactivateBranchMember(pid,userId); this.toast(copy.inactive); await this.renderTeamManagement(); }
+              catch (err) { this.toast(err?.message || String(err)); }
+            });
+          }));
+          el.querySelectorAll("[data-team-reactivate]").forEach(btn => btn.addEventListener("click", async () => {
+            try { await SupabaseService.reactivateBranchMember(pid,btn.getAttribute("data-team-reactivate")); this.toast(copy.active); await this.renderTeamManagement(); }
+            catch (err) { this.toast(err?.message || String(err)); }
+          }));
+          el.querySelectorAll("[data-team-copy]").forEach(btn => btn.addEventListener("click", () => {
+            const email = btn.getAttribute("data-team-copy") || "";
+            const parlour = this.state?.settings?.parlourName || "this parlour";
+            const message = "You have been invited to the Manager Workspace for " + parlour + " on Parlour Saathi. Please create/sign in to your account using this exact email address: " + email + ". After signing in, choose the Manager Workspace for " + parlour + ".";
+            Utils.copyText(message).then(() => this.toast(copy.copyInvite)).catch(() => this.toast("Clipboard unavailable. Please copy the email and sign-up instruction manually."));
+          }));
+          el.querySelectorAll("[data-team-revoke]").forEach(btn => btn.addEventListener("click", () => {
+            const inviteId = btn.getAttribute("data-team-revoke");
+            this.openConfirmModal(copy.title, copy.confirmRevoke, copy.revoke, async () => {
+              try { await SupabaseService.revokeBranchMemberInvite(pid,inviteId); this.toast(copy.revoke); await this.renderTeamManagement(); }
+              catch (err) { this.toast(err?.message || String(err)); }
+            });
+          }));
+        } catch (err) {
+          const message = err?.message || String(err);
+          el.innerHTML = "<div class='alert-box alert-danger'>" + Utils.esc(copy.failed + " " + message) + "</div><button type='button' class='btn btn-outline btn-full mt-2' id='teamRetryBtn'>" + Utils.esc(copy.retry) + "</button>";
+          document.getElementById("teamRetryBtn")?.addEventListener("click", () => this.renderTeamManagement());
+        }
+      },
+
+      openTeamInviteModal() {
+        const copy = this.teamCopy();
+        const body = "<div class='small muted mb-3'>" + Utils.esc(copy.inviteHelp) + "</div><div class='form-group'><label class='form-label' for='teamInviteEmail'>" + Utils.esc(copy.email) + " *</label><input type='email' class='input' id='teamInviteEmail' autocomplete='off' placeholder='manager@example.com' /></div><div class='form-group'><label class='form-label' for='teamInviteRole'>" + Utils.esc(copy.role) + "</label><select class='input' id='teamInviteRole'><option value='manager'>" + Utils.esc(copy.manager) + "</option></select></div>";
+        const footer = "<button type='button' class='btn btn-outline' style='flex:1;' id='teamInviteCancel'>" + Utils.esc(copy.cancel) + "</button><button type='button' class='btn btn-primary' style='flex:1.4;' id='teamInviteCreate'>" + Utils.esc(copy.create) + "</button>";
+        this.openModal(copy.inviteTitle,body,footer);
+        document.getElementById("teamInviteCancel")?.addEventListener("click",()=>this.closeModal());
+        document.getElementById("teamInviteCreate")?.addEventListener("click",async()=>{
+          const email=(document.getElementById("teamInviteEmail")?.value||"").trim();
+          const btn=document.getElementById("teamInviteCreate");
+          if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){this.toast(copy.email+": "+email);return;}
+          btn.disabled=true;
+          try{
+            const result=await SupabaseService.inviteBranchMember(SupabaseService.activeParlourId,email,"manager");
+            this.closeModal();
+            this.toast(result.status==="added"?copy.added:copy.pending);
+            await this.renderTeamManagement();
+          }catch(err){this.toast(err?.message||String(err));btn.disabled=false;}
         });
       },
 
