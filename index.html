@@ -3254,6 +3254,7 @@
         deleteServiceBody: "Are you sure you want to delete this service from your menu?",
         cancelBookingTitle: "Cancel Booking?",
         cancelBookingBody: "This appointment will be marked as Cancelled and its time slot will become free again.",
+        cancelReasonLabel: "Reason (optional)", cancelReasonPlaceholder: "Choose a reason", cancelReasonUnavailable: "Customer unavailable", cancelReasonPersonal: "Personal reason", cancelReasonParlour: "Parlour unavailable", cancelReasonOther: "Other", cancelReasonDetails: "Add a short note (optional)", cancelReasonConfirm: "Confirm cancellation",
         dayNames: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
       },
       mr: {
@@ -3700,6 +3701,7 @@
         deleteServiceBody: "ही सेवा तुमच्या यादीतून काढायची आहे का?",
         cancelBookingTitle: "बुकिंग रद्द करायची?",
         cancelBookingBody: "ही बुकिंग 'रद्द' म्हणून नोंदवली जाईल आणि ती वेळ पुन्हा मोकळी होईल.",
+        cancelReasonLabel: "कारण (ऐच्छिक)", cancelReasonPlaceholder: "कारण निवडा", cancelReasonUnavailable: "ग्राहक उपलब्ध नाही", cancelReasonPersonal: "वैयक्तिक कारण", cancelReasonParlour: "पार्लर उपलब्ध नाही", cancelReasonOther: "इतर", cancelReasonDetails: "थोडक्यात माहिती (ऐच्छिक)", cancelReasonConfirm: "बुकिंग रद्द करा",
         dayNames: ["रवि", "सोम", "मंगळ", "बुध", "गुरु", "शुक्र", "शनि"]
       },
       hi: {
@@ -3958,7 +3960,7 @@
         authOwnerPathTitle: "पार्लर मालिकों के लिए",
         authOwnerPathDesc: "अपॉइंटमेंट, सेवाएं, ग्राहक और रोज़ का काम एक ही जगह संभालें।",
         authCustomerPathTitle: "ग्राहकों के लिए",
-        authCustomerPathDesc: "ब्यूटी पार्लर खोजें, सेवाएं देखें और अपॉइंटमेंट बुक करें.",
+        authCustomerPathDesc: "ब्यूटी पार्लर खोजें, सेवाएं देखें और अपॉइंटमेंट बुक करें।",
         createMyParlourBtn: "मेरा पार्लर बनाएं",
         authWelcomeSignUpTitle: "नया खाता बनाएं",
         authWelcomeSignUpSubtitle: "मालकिन या ग्राहक के रूप में Parlour Saathi से जुड़ें।",
@@ -4146,6 +4148,7 @@
         deleteServiceBody: "क्या आप इस सेवा को अपनी सूची से हटाना चाहती हैं?",
         cancelBookingTitle: "बुकिंग रद्द करें?",
         cancelBookingBody: "यह बुकिंग रद्द हो जाएगी और इसका समय फिर से खाली हो जाएगा।",
+        cancelReasonLabel: "कारण (वैकल्पिक)", cancelReasonPlaceholder: "कारण चुनें", cancelReasonUnavailable: "ग्राहक उपलब्ध नहीं", cancelReasonPersonal: "व्यक्तिगत कारण", cancelReasonParlour: "पार्लर उपलब्ध नहीं", cancelReasonOther: "अन्य", cancelReasonDetails: "संक्षिप्त जानकारी (वैकल्पिक)", cancelReasonConfirm: "बुकिंग रद्द करें",
         dayNames: ["रवि", "सोम", "मंगल", "बुध", "गुरु", "शुक्र", "शनि"]
       }
     };
@@ -6148,19 +6151,22 @@
       },
 
       // CUSTOMER CANCELLATION: self-cancel eligible pending/confirmed future booking
-      async cancelCustomerBookingRPC(appointmentId) {
+      async cancelCustomerBookingRPC(appointmentId, reason = null) {
         if (!this.client) throw new Error("Supabase is not connected.");
         if (!this.session) throw new Error("Please sign in as a customer to cancel a booking.");
-        if (!this.isUuid(appointmentId)) {
-          throw new Error("Invalid appointment UUID.");
-        }
-        const { data, error } = await this.client.rpc("cancel_customer_booking", {
-          p_appointment_id: appointmentId
-        });
-        if (error) throw new Error(`cancel_customer_booking: ${error.message}`);
+        if (!this.isUuid(appointmentId)) throw new Error("Invalid appointment UUID.");
+        const { data, error } = await this.client.rpc("cancel_customer_booking", { p_appointment_id: appointmentId, p_reason: reason || null });
+        if (error) throw new Error("cancel_customer_booking: " + error.message);
         return data;
       },
 
+      async cancelOwnerBookingRPC(parlourId, appointmentId, reason = null) {
+        if (!this.client || !this.session) throw new Error("Please sign in to cancel this booking.");
+        if (!this.isUuid(parlourId) || !this.isUuid(appointmentId)) throw new Error("Invalid parlour or appointment ID.");
+        const { data, error } = await this.client.rpc("cancel_owner_booking", { p_parlour_id: parlourId, p_appointment_id: appointmentId, p_reason: reason || null });
+        if (error) throw new Error("cancel_owner_booking: " + error.message);
+        return data;
+      },
       // CUSTOMER REVIEWS: authenticated customer's own submitted reviews via scoped RPC
       async getMySubmittedReviews() {
         if (!this.client) throw new Error("Supabase is not connected.");
@@ -8735,6 +8741,7 @@
           } catch (err) { this.setAuthAlert(false, this.formatAuthError(err)); }
           finally { forgotBtn.disabled = false; }
         });
+
         const recoverySubmit = document.getElementById("authRecoverySubmitBtn");
         if (recoverySubmit) recoverySubmit.addEventListener("click", async () => {
           const p1 = document.getElementById("authRecoveryPassword")?.value || "";
@@ -8765,6 +8772,7 @@
           this.renderAuthScreen();
           this.setAuthAlert(false, "");
         });
+
         const submitBtn = document.getElementById("authSubmitBtn");
         if (submitBtn) {
           const handleSubmit = async () => {
@@ -10542,33 +10550,7 @@
             } else if (action === "edit") {
               this.openBookingModal(appt);
             } else if (action === "cancel") {
-              this.openConfirmModal(
-                this.t("cancelBookingTitle"),
-                this.t("cancelBookingBody"),
-                this.t("cancel"),
-                async () => {
-                  if (this.isCustomerMode()) {
-                    if (!this.isCustomerAuthenticated()) {
-                      this.toast("Please sign in as a customer to cancel a booking.");
-                      return;
-                    }
-                    try {
-                      await SupabaseService.cancelCustomerBookingRPC(appt.supabaseId);
-                      if (appt.date) delete this.customerBusySlotsByDate[appt.date];
-                      await this.refreshCustomerAppointments();
-                      this.toast(this.t("bookingCancelled"));
-                    } catch (err) {
-                      this.toast(`${this.t("supaSyncErr")} ${err.message || err}`);
-                    }
-                    return;
-                  }
-                  await this.applyOwnerAppointmentServerAction(
-                    appt,
-                    { status: "cancelled" },
-                    { btn, successToast: this.t("bookingCancelled") }
-                  );
-                }
-              );
+              this.openCancelBookingModal(appt, btn);
             } else if (action === "wa") {
               this.openWhatsAppModal(appt);
             }
@@ -14310,6 +14292,48 @@
         }
       },
 
+      openCancelBookingModal(appt, btn) {
+        const options = [["", this.t("cancelReasonPlaceholder")], ["customer_unavailable", this.t("cancelReasonUnavailable")], ["personal_reason", this.t("cancelReasonPersonal")], ["parlour_unavailable", this.t("cancelReasonParlour")], ["other", this.t("cancelReasonOther")]];
+        const body = '<div style="font-size:14.5px;line-height:1.5;color:var(--text);margin-bottom:12px;">' + Utils.esc(this.t("cancelBookingBody")) + '</div>' +
+          '<label for="cancelReasonSelect" class="form-label">' + Utils.esc(this.t("cancelReasonLabel")) + '</label>' +
+          '<select id="cancelReasonSelect" class="form-control">' + options.map(x => '<option value="' + Utils.esc(x[0]) + '">' + Utils.esc(x[1]) + '</option>').join("") + '</select>' +
+          '<div id="cancelReasonOtherWrap" style="display:none;margin-top:10px;"><label for="cancelReasonOtherText" class="form-label">' + Utils.esc(this.t("cancelReasonDetails")) + '</label><textarea id="cancelReasonOtherText" class="form-control" rows="2" maxlength="500"></textarea></div>';
+        const footer = '<button type="button" class="btn btn-outline" style="flex:1;" id="cfmCancel">' + Utils.esc(this.t("close")) + '</button>' +
+          '<button type="button" class="btn btn-danger" style="flex:1;" id="cfmOk">' + Utils.esc(this.t("cancelReasonConfirm")) + '</button>';
+        this.openModal(this.t("cancelBookingTitle"), body, footer);
+        const reasonSelect = document.getElementById("cancelReasonSelect");
+        reasonSelect.addEventListener("change", () => { document.getElementById("cancelReasonOtherWrap").style.display = reasonSelect.value === "other" ? "block" : "none"; });
+        document.getElementById("cfmCancel").addEventListener("click", () => this.closeModal());
+        document.getElementById("cfmOk").addEventListener("click", async () => {
+          const selected = reasonSelect.value;
+          const labels = { customer_unavailable: this.t("cancelReasonUnavailable"), personal_reason: this.t("cancelReasonPersonal"), parlour_unavailable: this.t("cancelReasonParlour") };
+          const detail = document.getElementById("cancelReasonOtherText")?.value.trim() || "";
+          const reason = selected === "other" ? (detail || this.t("cancelReasonOther")) : (labels[selected] || null);
+          const confirmButton = document.getElementById("cfmOk");
+          confirmButton.disabled = true;
+          try {
+            if (this.isCustomerMode()) {
+              if (!this.isCustomerAuthenticated()) throw new Error("Please sign in as a customer to cancel a booking.");
+              await SupabaseService.cancelCustomerBookingRPC(appt.supabaseId, reason);
+              this.closeModal();
+              if (appt.date) delete this.customerBusySlotsByDate[appt.date];
+              await this.refreshCustomerAppointments();
+            } else {
+              const result = await SupabaseService.cancelOwnerBookingRPC(SupabaseService.activeParlourId, appt.supabaseId, reason);
+              appt.status = String(result?.status || "cancelled").toLowerCase();
+              appt.cancellationReason = reason;
+              appt.syncStatus = "synced";
+              this.save();
+              this.closeModal();
+              this.renderAll();
+            }
+            this.toast(this.t("bookingCancelled"));
+          } catch (err) {
+            if (confirmButton.isConnected) confirmButton.disabled = false;
+            this.toast(this.t("supaSyncErr") + " " + (err.message || err));
+          }
+        });
+      },
       openConfirmModal(title, message, confirmText, onConfirm) {
         const body = `<div style="font-size:14.5px; line-height:1.5; color:var(--text);">${Utils.esc(message)}</div>`;
         const footer = `
