@@ -9553,7 +9553,7 @@
         const branchSwitcher = document.getElementById("branchSwitcher");
         if (branchSwitcher) {
           const branches = Array.isArray(SupabaseService.capabilities?.workspaceBranches) ? SupabaseService.capabilities.workspaceBranches : [];
-          const showSwitcher = !isCust && branches.length > 1;
+          const showSwitcher = !isCust && String(SupabaseService.activeMemberRole || "").toLowerCase() !== "manager" && branches.length > 1;
           branchSwitcher.style.display = showSwitcher ? "inline-flex" : "none";
           const activeBranch = branches.find(branch => branch.parlour_id === SupabaseService.activeParlourId) || branches[0];
           const lang = this.state?.language || "en";
