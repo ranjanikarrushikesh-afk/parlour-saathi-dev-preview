@@ -183,17 +183,23 @@
     }
 
     .branch-switcher {
-      width: clamp(104px, 34vw, 190px);
-      max-width: 38vw;
+      width: clamp(132px, 43vw, 210px);
+      max-width: 48vw;
       min-width: 0;
-      padding: 7px 8px;
+      padding: 7px 9px;
       font-size: 12px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
       box-sizing: border-box;
+      border-radius: var(--radius-full);
+      background: #FFFFFF;
+      border: 1px solid var(--primary-border);
+      color: var(--text);
+      min-height:38px;
     }
 
+    #demoModePill { display:none !important; }
     .lang-pill {
       height: 34px;
       padding: 0 10px;
@@ -238,8 +244,8 @@
       background: linear-gradient(135deg, #C96F89 0%, #B85B77 100%);
       color: #FFFFFF;
       border-radius: var(--radius-lg);
-      padding: 18px 18px 16px;
-      margin-bottom: 16px;
+      padding: 14px 16px 13px;
+      margin-bottom: 12px;
       box-shadow: 0 10px 26px rgba(201, 111, 137, 0.26);
       position: relative;
       overflow: hidden;
@@ -402,7 +408,8 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
-      padding: 12px 6px 10px;
+      padding: 10px 4px 9px;
+      min-width:0;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -439,6 +446,8 @@
       color: var(--text);
       text-align: center;
       line-height: 1.2;
+      white-space:nowrap;
+      letter-spacing:-0.02em;
     }
 
     /* Cards & List Items */
@@ -1051,6 +1060,7 @@
 
     .fab:active { transform: scale(0.95); background: var(--primary-dark); }
     .fab.hidden { display: none; }
+    #fabNewBooking { display:none !important; }
 
     /* Modal Sheet */
     .modal-backdrop {
@@ -1389,6 +1399,12 @@
       gap: 10px;
       margin-bottom: 16px;
     }
+    .stats-grid-5 .stat-card { padding:10px 8px; gap:5px; min-width:0; }
+    .stats-grid-5 .stat-card.span-2 { grid-column:1 / -1; padding:11px 14px; }
+    .stats-grid-5 .stat-card:not(.span-2) .stat-head { display:none; }
+    .stats-grid-5 .stat-card:not(.span-2) .stat-value { font-size:20px; }
+    .stats-grid-5 .stat-card:not(.span-2) .stat-label { font-size:10.5px; white-space:nowrap; }
+    @media (max-width:360px) { .stats-grid-5 { grid-template-columns:repeat(2,minmax(0,1fr)); } .stats-grid-5 .stat-card:not(.span-2) .stat-head { display:flex; } }
     .stat-card.span-2 {
       grid-column: span 2;
       flex-direction: row;
@@ -9293,8 +9309,8 @@
         document.getElementById("heroOwnerName").textContent = _heroOwnerLabel || _heroParlourLabel || "Parlour Saathi";
         const _heroParlourEl = document.getElementById("heroParlourName");
         if (_heroParlourEl) {
-          _heroParlourEl.textContent = (_heroOwnerLabel && _heroParlourLabel) ? _heroParlourLabel : "";
-          _heroParlourEl.style.display = (_heroOwnerLabel && _heroParlourLabel) ? "" : "none";
+          _heroParlourEl.textContent = "";
+          _heroParlourEl.style.display = "none";
         }
         document.getElementById("heroDateBadge").innerHTML = `${Icons.calendar} ${Utils.formatTodayLong(this.state.language)}`;
       },
