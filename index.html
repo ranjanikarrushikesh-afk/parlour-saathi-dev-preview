@@ -2377,7 +2377,7 @@
       min-height: 44px;
     }
   
-    .branch-switcher{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;max-width:48vw;min-width:132px;padding:9px 11px;border:1px solid #E8C8D4;border-radius:12px;background:#FFF9FC;color:#74334F;font:600 12px inherit;line-height:1.25;cursor:pointer}
+    .branch-switcher{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;max-width:48vw;min-width:132px;padding:9px 11px;border:1px solid #E8C8D4;border-radius:12px;background:#FFF9FC;color:#74334F;font:600 12px system-ui,sans-serif;line-height:1.25;cursor:pointer}
     .branch-switcher span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .branch-picker-overlay{position:fixed;inset:0;z-index:10050;background:rgba(35,20,28,.48);display:flex;align-items:flex-end;justify-content:center;padding:12px}
     .branch-picker-sheet{width:min(100%,480px);max-height:min(78vh,620px);overflow:auto;background:#FFFCFD;border-radius:22px 22px 18px 18px;padding:22px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 18px 55px rgba(35,20,28,.24);color:#382631}
@@ -9065,7 +9065,13 @@
             const name = document.createElement("span");
             const branchName = String(branch.name || branch.organization_name || this.t("branchSwitcherLabel"));
             const role = document.createElement("small");
-            role.textContent = String(branch.role || "");
+            const roleKey = String(branch.role || "").trim().toLowerCase().replace(/[ -]+/g, "_");
+            const roleLabels = {
+              en: { manager: "Manager", owner: "Branch Owner", branch_owner: "Branch Owner", org_owner: "Organization Owner", organization_owner: "Organization Owner", org_admin: "Organization Admin", organization_admin: "Organization Admin" },
+              mr: { manager: "व्यवस्थापक", owner: "शाखा मालक", branch_owner: "शाखा मालक", org_owner: "संस्था मालक", organization_owner: "संस्था मालक", org_admin: "संस्था प्रशासक", organization_admin: "संस्था प्रशासक" },
+              hi: { manager: "प्रबंधक", owner: "शाखा मालिक", branch_owner: "शाखा मालिक", org_owner: "संगठन मालिक", organization_owner: "संगठन मालिक", org_admin: "संगठन प्रशासक", organization_admin: "संगठन प्रशासक" }
+            };
+            role.textContent = roleLabels[this.state.language]?.[roleKey] || String(branch.role || "");
             name.className = "branch-picker-name";
             name.textContent = branchName;
             const meta = document.createElement("span");
